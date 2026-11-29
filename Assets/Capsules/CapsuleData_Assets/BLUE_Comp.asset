@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e014536e1c78cc45afce1af16de25e4, type: 3}
+  m_Name: BLUE_Comp
+  m_EditorClassIdentifier: Assembly-CSharp::CapsuleData
+  capsuleName: Blue
+  yoloClassName: BLUE_Comp
+  prefab3D: {fileID: 314067533106824132, guid: 8b7ece9be594cc3439f26634a1573935, type: 3}
+  originalManufacturer: Luigi Lavazza S.p.A.
+  compatibleManufacturer: "Caff\xE8 Borbone, Gimoka, Covim, Agostani, ToDa Gattopardo,
+    Carraro, Ristora"
+  material: PLA
+  compatibleMachines: Lavazza (LB 300, LB 900, LB 1150, LB 1200), Nims, Covim
+  productType: Coffee, Instant drink

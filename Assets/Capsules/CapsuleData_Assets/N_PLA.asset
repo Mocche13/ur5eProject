@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e014536e1c78cc45afce1af16de25e4, type: 3}
+  m_Name: N_PLA
+  m_EditorClassIdentifier: Assembly-CSharp::CapsuleData
+  capsuleName: Nespresso Compatible
+  yoloClassName: N_PLA
+  prefab3D: {fileID: 4807387531097785369, guid: f9453956d1c823c4bb774a01cb2b5237, type: 3}
+  originalManufacturer: "Nestl\xE9 Nespresso S.A."
+  compatibleManufacturer: "Lavazza, Illy, Caff\xE8 Borbone, L'OR, Kimbo, Segafredo,
+    Bialetti, Gimoka, Pellini"
+  material: PLA
+  compatibleMachines: "De'Longhi, Krups, L'OR Barista, Caff\xE8 Borbone Did\xEC "
+  productType: Coffee, Instant drink

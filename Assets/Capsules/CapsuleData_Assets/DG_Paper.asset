@@ -1,0 +1,23 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 2e014536e1c78cc45afce1af16de25e4, type: 3}
+  m_Name: DG_Paper
+  m_EditorClassIdentifier: Assembly-CSharp::CapsuleData
+  capsuleName: Dolce Gusto Compatible
+  yoloClassName: DG_Paper
+  prefab3D: {fileID: 8612361489691608439, guid: 7a9917f906e8cf44e9177e72e020f89c, type: 3}
+  originalManufacturer: "Nestl\xE9 Nescaf\xE9"
+  compatibleManufacturer: "Caff\xE8 Borbone, Caff\xE8 Vergnano, Kimbo, Agostani,
+    Altromercato"
+  material: Paper
+  compatibleMachines: De'Longhi, Krups
+  productType: Coffee
