@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: Dolce Gusto Original
   yoloClassName: DG_PP
   prefab3D: {fileID: 917577331530237307, guid: b326a1bb57e53694a8ab9b34eac94c77, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: 33af8cb545e8ac140a118e22d0cdf12b, type: 3}
   originalManufacturer: "Nestl\xE9 Nescaf\xE9"
   compatibleManufacturer: None
   material: PP

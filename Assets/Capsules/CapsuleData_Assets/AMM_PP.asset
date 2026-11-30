@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: A Modo Mio
   yoloClassName: AMM_PP
   prefab3D: {fileID: 3038441326569362919, guid: 125bf6e6f5516844d824397148254553, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: e3ffd9732fc66a44b8f5b885c7eed676, type: 3}
   originalManufacturer: Luigi Lavazza S.p.A.
   compatibleManufacturer: "Caff\xE8 Borbone, Gimoka, Kimbo, Covim, Agostani, ToDa
     Gattopardo, Bialetti, Pellini"

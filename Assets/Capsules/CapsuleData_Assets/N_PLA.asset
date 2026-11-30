@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: Nespresso Compatible
   yoloClassName: N_PLA
   prefab3D: {fileID: 4807387531097785369, guid: f9453956d1c823c4bb774a01cb2b5237, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: d1150b0c16ef87b489adbcda73b4046d, type: 3}
   originalManufacturer: "Nestl\xE9 Nespresso S.A."
   compatibleManufacturer: "Lavazza, Illy, Caff\xE8 Borbone, L'OR, Kimbo, Segafredo,
     Bialetti, Gimoka, Pellini"

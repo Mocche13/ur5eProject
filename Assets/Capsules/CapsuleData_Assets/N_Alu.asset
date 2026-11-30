@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: Nespresso Original
   yoloClassName: N_Alu
   prefab3D: {fileID: 801960111933603730, guid: 7db83c5dc8d9e01449eedad18e1687e3, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: ccf2a0420f3252645ab9d0769dfdb9c7, type: 3}
   originalManufacturer: "Nestl\xE9 Nespresso S.A."
   compatibleManufacturer: None
   material: Aluminium

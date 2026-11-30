@@ -9,6 +9,10 @@ public class CapsuleData : ScriptableObject
     public string yoloClassName;
     public GameObject prefab3D;
 
+    [Header("Audio Vocale (Inglese)")]
+    [Tooltip("Clip audio che dice 'You selected capsule X'")]
+    public AudioClip selectionVoiceClip;
+
     [Header("Specifiche Tecniche")]
     public string originalManufacturer;
     public string compatibleManufacturer;

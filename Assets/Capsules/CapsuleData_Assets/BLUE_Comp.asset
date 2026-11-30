@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: Blue
   yoloClassName: BLUE_Comp
   prefab3D: {fileID: 314067533106824132, guid: 8b7ece9be594cc3439f26634a1573935, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: 01ee2d64441d6d745a650d1444951aae, type: 3}
   originalManufacturer: Luigi Lavazza S.p.A.
   compatibleManufacturer: "Caff\xE8 Borbone, Gimoka, Covim, Agostani, ToDa Gattopardo,
     Carraro, Ristora"

@@ -17,6 +17,15 @@ public class RadialCapsuleCarousel : MonoBehaviour
     public float selfSpinSpeed = 45f;
     public float selectedScaleMultiplier = 1.35f;
 
+    [Header("Audio Scorrimento (Ruota)")]
+    public AudioSource wheelAudioSource;
+    [Tooltip("Suono breve di scatto/tick tipo ruota della fortuna o menu sci-fi")]
+    public AudioClip wheelTickClip;
+    [Tooltip("Ogni quanti gradi di rotazione emettere un tick (es. 15-20°)")]
+    public float degreesPerTick = 18f;
+    [Range(0f, 1f)]
+    public float tickVolume = 0.7f;
+
     [Header("Riferimenti UI")]
     public CapsuleCatalogUI catalogUI;
 
@@ -25,9 +34,16 @@ public class RadialCapsuleCarousel : MonoBehaviour
     private int selectedIndex = 0;
     private float currentRingAngle = 0f;
     private float targetRingAngle = 0f;
+    private float lastTickAngle = 0f;
 
     void Start()
     {
+        if (wheelAudioSource == null)
+        {
+            wheelAudioSource = GetComponent<AudioSource>();
+            if (wheelAudioSource == null) wheelAudioSource = gameObject.AddComponent<AudioSource>();
+            wheelAudioSource.playOnAwake = false;
+        }
         BuildCarousel();
     }
 
@@ -66,6 +82,7 @@ public class RadialCapsuleCarousel : MonoBehaviour
         }
 
         UpdateRingTargets(true);
+        lastTickAngle = currentRingAngle;
     }
 
     void Update()
@@ -73,7 +90,25 @@ public class RadialCapsuleCarousel : MonoBehaviour
         if (spawnedSlots.Count == 0) return;
 
         currentRingAngle = Mathf.LerpAngle(currentRingAngle, targetRingAngle, Time.deltaTime * ringSmoothSpeed);
+
+        // Emette un "tick" ogni volta che l'anello ruota di degreesPerTick
+        if (Mathf.Abs(Mathf.DeltaAngle(lastTickAngle, currentRingAngle)) >= degreesPerTick)
+        {
+            lastTickAngle = currentRingAngle;
+            PlayWheelTick();
+        }
+
         PositionSlots(currentRingAngle);
+    }
+
+    private void PlayWheelTick()
+    {
+        if (wheelAudioSource != null && wheelTickClip != null)
+        {
+            // Leggera variazione di pitch per un effetto meccanico più realistico
+            wheelAudioSource.pitch = Random.Range(0.95f, 1.05f);
+            wheelAudioSource.PlayOneShot(wheelTickClip, tickVolume);
+        }
     }
 
     private void PositionSlots(float ringOffsetDeg)

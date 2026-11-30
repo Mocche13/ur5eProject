@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: Dolce Gusto Compatible
   yoloClassName: DG_Paper
   prefab3D: {fileID: 8612361489691608439, guid: 7a9917f906e8cf44e9177e72e020f89c, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: 7f6e4b8bb0fc9124184b911e9c02c16d, type: 3}
   originalManufacturer: "Nestl\xE9 Nescaf\xE9"
   compatibleManufacturer: "Caff\xE8 Borbone, Caff\xE8 Vergnano, Kimbo, Agostani,
     Altromercato"

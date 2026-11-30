@@ -15,6 +15,7 @@ MonoBehaviour:
   capsuleName: DIVA Original
   yoloClassName: DIVA_PP
   prefab3D: {fileID: 5736507882966174020, guid: c72c2f4be655edd4c9006a27844d939d, type: 3}
+  selectionVoiceClip: {fileID: 8300000, guid: 40141944d6b7ae14a89039265323774e, type: 3}
   originalManufacturer: Mokador S.r.l.
   compatibleManufacturer: None
   material: PP

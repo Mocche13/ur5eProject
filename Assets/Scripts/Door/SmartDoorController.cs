@@ -15,7 +15,7 @@ public class SmartDoorController : MonoBehaviour
     public Transform doorPivot;
     [Tooltip("Transform del giocatore (es. Main Camera o XR Origin). Se vuoto, cerca tag 'Player' o Camera.main")]
     public Transform playerTransform;
-    [Tooltip("Punto da cui misurare la distanza (se vuoto, usa la posizione del pivot/porta)")]
+    [Tooltip("Punto da cui misurare la distanza (es. Soglia_Porta al centro del varco)")]
     public Transform referencePoint;
 
     [Header("Asse, Angolo e Velocità")]
@@ -23,14 +23,17 @@ public class SmartDoorController : MonoBehaviour
     public RotationAxis openAxis = RotationAxis.Y;
     [Tooltip("Gradi di apertura (usa valore positivo o negativo per invertire il verso)")]
     public float openAngle = 90f;
-    public float openSpeed = 2.5f;
-    public float closeSpeed = 2.5f;
+    public float openSpeed = 2.0f;
+    public float closeSpeed = 1.2f;
 
     [Header("Avvicinamento per Uscita e Allontanamento per Chiusura")]
     public bool autoOpenOnApproach = true;
     public float approachOpenDistance = 2.0f;
     public bool autoCloseWhenFar = true;
-    public float autoCloseDistance = 3.5f;
+    [Tooltip("Deve essere maggiore di approachOpenDistance e tarato sulla scala della stanza")]
+    public float autoCloseDistance = 8.0f;
+    [Tooltip("Secondi minimi in cui la porta resta aperta dopo l'apertura prima di potersi richiudere")]
+    public float minOpenHoldTime = 4.0f;
 
     [Header("Audio Porta")]
     public AudioSource audioSource;
@@ -41,6 +44,7 @@ public class SmartDoorController : MonoBehaviour
     private Quaternion openRot;
     private bool isOpen = false;
     private bool isMoving = false;
+    private float openedAtTime = -999f;
     private Coroutine moveRoutine;
 
     private void Awake()
@@ -86,7 +90,9 @@ public class SmartDoorController : MonoBehaviour
             return;
         }
 
-        if (autoCloseWhenFar && isOpen && !isMoving && dist >= autoCloseDistance)
+        bool holdElapsed = (Time.time - openedAtTime) >= minOpenHoldTime;
+
+        if (autoCloseWhenFar && holdElapsed && isOpen && !isMoving && dist >= autoCloseDistance)
         {
             CloseDoor();
         }
@@ -102,6 +108,7 @@ public class SmartDoorController : MonoBehaviour
         if (isOpen && !isMoving) return;
 
         isOpen = true;
+        openedAtTime = Time.time;
         PlayClip(openSound);
         StartMove(openRot, openSpeed);
     }
