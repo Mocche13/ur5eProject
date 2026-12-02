@@ -1661,10 +1661,10 @@ RectTransform:
   - {fileID: 2014677125}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 45, y: -40}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &114893585
 MonoBehaviour:
@@ -3293,7 +3293,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -3446,10 +3446,10 @@ RectTransform:
   - {fileID: 1056879535}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 45, y: -310}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &326055349
 MonoBehaviour:
@@ -3579,10 +3579,10 @@ RectTransform:
   - {fileID: 1984559221}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 245, y: -220}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &329181245
 MonoBehaviour:
@@ -3891,10 +3891,10 @@ RectTransform:
   - {fileID: 1197695723}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 145, y: -220}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &345578715
 MonoBehaviour:
@@ -4008,7 +4008,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &350695677
 RectTransform:
   m_ObjectHideFlags: 0
@@ -4024,10 +4024,10 @@ RectTransform:
   - {fileID: 1099709457}
   m_Father: {fileID: 1416144389}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 250, y: -476.73712}
+  m_SizeDelta: {x: 500, y: 46.525715}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &350695678
 MonoBehaviour:
@@ -4560,10 +4560,10 @@ RectTransform:
   - {fileID: 1190646646}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 245, y: -310}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &387401089
 MonoBehaviour:
@@ -8462,7 +8462,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -10129,10 +10129,10 @@ RectTransform:
   - {fileID: 744565977}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 45, y: -130}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &870365134
 MonoBehaviour:
@@ -13949,7 +13949,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -14363,10 +14363,10 @@ RectTransform:
   - {fileID: 1950751997}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 145, y: -310}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1181400175
 MonoBehaviour:
@@ -15508,10 +15508,10 @@ RectTransform:
   - {fileID: 757783655}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 45, y: -220}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1234249418
 MonoBehaviour:
@@ -15641,10 +15641,10 @@ RectTransform:
   - {fileID: 364476707}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 245, y: -130}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1234878618
 MonoBehaviour:
@@ -16350,12 +16350,9 @@ MonoBehaviour:
   heightOffset: 1.2
   arcAngle: 360
   ringSmoothSpeed: 8
+  continuousOrbitSpeed: 18
   selfSpinSpeed: 30
   selectedScaleMultiplier: 1.35
-  wheelAudioSource: {fileID: 0}
-  wheelTickClip: {fileID: 8300000, guid: 19f89c6e740e7447f9e12a8310d3e973, type: 3}
-  degreesPerTick: 18
-  tickVolume: 0.15
   catalogUI: {fileID: 1304538868}
 --- !u!4 &1277550333
 Transform:
@@ -16678,10 +16675,10 @@ RectTransform:
   - {fileID: 1188826214}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 245, y: -40}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1296465553
 MonoBehaviour:
@@ -16815,11 +16812,6 @@ MonoBehaviour:
   batchPickAndPlace: {fileID: 1627846220}
   graspOrientationReference: {fileID: 0}
   robotStartDelay: 10
-  uiAudioSource: {fileID: 0}
-  selectClickClip: {fileID: 8300000, guid: 19f89c6e740e7447f9e12a8310d3e973, type: 3}
-  clickVolume: 0.2
-  voiceVolume: 1
-  useAutoVoiceForQuantity: 1
   detailsPanel: {fileID: 1040387302}
   nameText: {fileID: 740295553}
   originalManufacturerText: {fileID: 302292897}
@@ -16828,8 +16820,9 @@ MonoBehaviour:
   machinesText: {fileID: 1664853030}
   productTypeText: {fileID: 1971398775}
   distanceBehindCapsule: 0.14
+  horizontalOffset: -0.38
+  verticalOffset: 0
   quantityDisplayText: {fileID: 468671754}
-  maxDigits: 3
 --- !u!114 &1304538869
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -16929,8 +16922,8 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: -3.5, y: 1.2}
-  m_SizeDelta: {x: 1200, y: 500}
+  m_AnchoredPosition: {x: -3.45, y: 1.2}
+  m_SizeDelta: {x: 500, y: 500}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &1306843818
 GameObject:
@@ -17975,6 +17968,387 @@ Light:
   m_LightUnit: 1
   m_LuxAtDistance: 1
   m_EnableSpotReflector: 1
+--- !u!1 &1411305897
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1411305902}
+  - component: {fileID: 1411305901}
+  - component: {fileID: 1411305900}
+  - component: {fileID: 1411305899}
+  - component: {fileID: 1411305898}
+  m_Layer: 0
+  m_Name: PEETA_System
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &1411305898
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1411305897}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: dac7a8dd0fae1b140b02844e0f08e56d, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PeetaDirector
+  carousel: {fileID: 1277550332}
+  catalogUI: {fileID: 1304538868}
+  whisperManager: {fileID: 1411305901}
+  microphoneRecord: {fileID: 1411305900}
+  peetaVoiceSource: {fileID: 1411305899}
+  welcomeClips:
+  - {fileID: 8300000, guid: b1ddd40c50c44774497a0781faf22ef7, type: 3}
+  - {fileID: 8300000, guid: 85df65a450caae940a2ac3fbf6fc15e1, type: 3}
+  - {fileID: 8300000, guid: 608a2b4d577051f4299fdeadb9b02051, type: 3}
+  - {fileID: 8300000, guid: 2039c1fe386e6db478d95e4493a2d0b9, type: 3}
+  goodbyeClips:
+  - {fileID: 8300000, guid: bf871c98039e82541a3116b9f06104fd, type: 3}
+  - {fileID: 8300000, guid: 80b3b4dcf8ce5bd41ba8d5c824bae2e2, type: 3}
+  - {fileID: 8300000, guid: 8d6c069cd02744a43b77e41ff9359569, type: 3}
+  clipShowAll: {fileID: 8300000, guid: ee9ef368239d1e94683d1a87d5664a62, type: 3}
+  clipAskQuantity: {fileID: 8300000, guid: d8143bd9c2e7f7c4a9d74400318305f1, type: 3}
+  clipConfirmPrefix: {fileID: 8300000, guid: f22fb17daace5cb448987bbfc4d8bf56, type: 3}
+  clipConfirmSuffix: {fileID: 8300000, guid: f32ca417e53ceb94a84ffa94322d45c3, type: 3}
+  clipSingleCapsuleSuffix: {fileID: 8300000, guid: 2584b0dd82f45204e930d4e6ebb30333, type: 3}
+  clipRetryQuantity: {fileID: 8300000, guid: 9f8157cecbb1319488d1d8615f4d8a0d, type: 3}
+  clipStartRobot: {fileID: 8300000, guid: c4657a5bd55564a4a839af80d26e5a7e, type: 3}
+  numberClips:
+  - {fileID: 8300000, guid: 70dffa690e4123f4daf3953cb3e60711, type: 3}
+  - {fileID: 8300000, guid: dee9d412ce2979a4885eec45d7dd5b79, type: 3}
+  - {fileID: 8300000, guid: 6b45e11462d7b3c4e8bdd252a6744d4d, type: 3}
+  - {fileID: 8300000, guid: 0112af6c6c61ce74e87fd318eea1cf60, type: 3}
+  - {fileID: 8300000, guid: 1471cf62e866a424b9ee05bb492bc456, type: 3}
+  - {fileID: 8300000, guid: 6138b1cd1a0336e49a04e04c5550f25e, type: 3}
+  - {fileID: 8300000, guid: 585ef62e2c307b84baa00c621c2dbb82, type: 3}
+  - {fileID: 8300000, guid: 24a3ae3eabaa1424580bf51f5097b7aa, type: 3}
+  - {fileID: 8300000, guid: 179e2cb1da2f771459bf1c292d7e54af, type: 3}
+  - {fileID: 8300000, guid: f92ee1368e1bb7d47a44028253e91a2f, type: 3}
+  - {fileID: 8300000, guid: 7e7398c592fe53049aaf6bd3f84808c8, type: 3}
+  - {fileID: 8300000, guid: 932021f4ad9bdf240b23cc537d4dd424, type: 3}
+  - {fileID: 8300000, guid: 88b553e688b1aef46a132b4914fe75b7, type: 3}
+  - {fileID: 8300000, guid: 5489f47a2e036ef42a2bc72886ca52c1, type: 3}
+  - {fileID: 8300000, guid: dff769898fd013743b140e671824629d, type: 3}
+  - {fileID: 8300000, guid: 30b528860d6729a428d8eb284defcd34, type: 3}
+  - {fileID: 8300000, guid: 7d88399b694cede4e8160e2851334d5b, type: 3}
+  - {fileID: 8300000, guid: 9d7316e5b0f87354db5b7062c3ef88c3, type: 3}
+  - {fileID: 8300000, guid: d356f39a43489bc478f3835c686102b0, type: 3}
+  - {fileID: 8300000, guid: f18b1fabd16d6e74487fa7cf27de5106, type: 3}
+  - {fileID: 8300000, guid: 5f8f6ff6d5c203f409be8d1951258419, type: 3}
+  - {fileID: 8300000, guid: 5f13603333e0e69498ba321fbb406895, type: 3}
+  - {fileID: 8300000, guid: f5bd1c14ffba3e24aaa1ce2aeae7fcd0, type: 3}
+  - {fileID: 8300000, guid: 202a07059b83cf1438fce4637f001330, type: 3}
+  - {fileID: 8300000, guid: 6a99d3284593b5d4b8a302184a310fee, type: 3}
+  - {fileID: 8300000, guid: 15a2427ab5f3c0b4a82fffb9fddec8c1, type: 3}
+  - {fileID: 8300000, guid: e95dece73f25ddd439976d950455a4d6, type: 3}
+  - {fileID: 8300000, guid: 810ca5cdd3e53e64e81cceaa60deb13f, type: 3}
+  - {fileID: 8300000, guid: b447dd708f922594b9d75f2a6980fd34, type: 3}
+  - {fileID: 8300000, guid: 23dee7223f9edbe4fa2ba8579a153172, type: 3}
+  - {fileID: 8300000, guid: e307becb8e1bc6f46b6c2bceb7a7946a, type: 3}
+  - {fileID: 8300000, guid: 417642a6b0f87404c8d4cf8ce93ad674, type: 3}
+  - {fileID: 8300000, guid: 2961a309bcf6c1249abba5a4bd5a871d, type: 3}
+  - {fileID: 8300000, guid: 178a3c35156332d4a90a99af989c4084, type: 3}
+  - {fileID: 8300000, guid: 92108cdb17eb0d54ba0a4327b3b01661, type: 3}
+  - {fileID: 8300000, guid: 9f6c0ce5ab5ddee40833e7dbabe9ec4f, type: 3}
+  - {fileID: 8300000, guid: 28952285e2a1ca54e9a17173c3a23035, type: 3}
+  - {fileID: 8300000, guid: 040545ad45b3ad343bd8c19bfa5c5966, type: 3}
+  - {fileID: 8300000, guid: cfa4d612c2e1d7942b45d18ca3a54191, type: 3}
+  - {fileID: 8300000, guid: 233e4fda9382c4741a956d3a8eb81711, type: 3}
+  - {fileID: 8300000, guid: 93c13e92356f3334d88bf0bb8c0c9cc4, type: 3}
+  - {fileID: 8300000, guid: d6c27f93eb5ae8840833393667f39171, type: 3}
+  - {fileID: 8300000, guid: 2ce9ae79e16c6b24a8f9f4aee69b08ed, type: 3}
+  - {fileID: 8300000, guid: 9218aba8bcf12ea499ec7f5fcf76b2cd, type: 3}
+  - {fileID: 8300000, guid: 6aa2f0dc20e7f554ca3fa5a945b0888c, type: 3}
+  - {fileID: 8300000, guid: 4ca86dc6e69f56c48a1ba577da42fd0e, type: 3}
+  - {fileID: 8300000, guid: 0c66d3d4212eacb4683721be6206db45, type: 3}
+  - {fileID: 8300000, guid: 6bac63af506a14f4bb3916aa087fe753, type: 3}
+  - {fileID: 8300000, guid: dca33a9536fc16e448776f50358ce5fc, type: 3}
+  - {fileID: 8300000, guid: 5811f5d181d5b72488cdbbf713ff6ab9, type: 3}
+  - {fileID: 8300000, guid: bbf838b491e13624b908d9880d615c62, type: 3}
+  - {fileID: 8300000, guid: 7b6769d6231674242ad90d22b5460510, type: 3}
+  - {fileID: 8300000, guid: 78c69c1133607a74fb7bb66b1b73f461, type: 3}
+  - {fileID: 8300000, guid: 4c6f0f96030954142a707721446fc5c6, type: 3}
+  - {fileID: 8300000, guid: 388fc776cd806e040afc942775897ab6, type: 3}
+  - {fileID: 8300000, guid: 6aca9892f6d4e7d44b24c0610a1b0631, type: 3}
+  - {fileID: 8300000, guid: 9a25f32faaf3bce44be08ef84acd5576, type: 3}
+  - {fileID: 8300000, guid: 39ed4b3c58bd8e843bb4db09a10a88b4, type: 3}
+  - {fileID: 8300000, guid: 51b5404d44c875f4ba89bc2c532c196b, type: 3}
+  - {fileID: 8300000, guid: 92567d2ed8215b6489cf21db57fc54d4, type: 3}
+  - {fileID: 8300000, guid: 8e803846e4d3a6147a83f2f51280605a, type: 3}
+  - {fileID: 8300000, guid: 1933b9622456b264ca3c20e6ba4b196e, type: 3}
+  - {fileID: 8300000, guid: 44fb2eae027cbcc448d99d1db9c0256d, type: 3}
+  - {fileID: 8300000, guid: d6a161d8f3690a2489be47807cab7cb9, type: 3}
+  - {fileID: 8300000, guid: 0581b0108328f3748b2eb9fc28efac10, type: 3}
+  - {fileID: 8300000, guid: 7a4808829bfe64647a0a05238ce8aeef, type: 3}
+  - {fileID: 8300000, guid: bb84b4692a7f4f7429c0e68b903f165a, type: 3}
+  - {fileID: 8300000, guid: 64aa8f5da6e02bf4db5ab3b67b875bd7, type: 3}
+  - {fileID: 8300000, guid: 08eae1e58972a0249a4ed1c3f150c4ca, type: 3}
+  - {fileID: 8300000, guid: 13f75515058a42740a7b86a126c42f0b, type: 3}
+  - {fileID: 8300000, guid: 0b45aedc898e62a4d865eb0c8539589a, type: 3}
+  - {fileID: 8300000, guid: 9f0fd64ad99746042a93ac6e6cadd8c4, type: 3}
+  - {fileID: 8300000, guid: 6b5f495575242b54cbc39e0d36514ec2, type: 3}
+  - {fileID: 8300000, guid: e6c37dd976ca6f441ad994afc489c856, type: 3}
+  - {fileID: 8300000, guid: 1e6b5868b9fd8b5478d613529a9292f9, type: 3}
+  - {fileID: 8300000, guid: 6b796449ac791024895362219b879eca, type: 3}
+  - {fileID: 8300000, guid: a9e5cfd05fb8cdb47978b0c35b7884a9, type: 3}
+  - {fileID: 8300000, guid: ba16742fc9a47804a87d2e747686c4d8, type: 3}
+  - {fileID: 8300000, guid: 093e224acddff75478ba30be455bb939, type: 3}
+  - {fileID: 8300000, guid: a18049d6a67c11f4788f8f4303efd62c, type: 3}
+  - {fileID: 8300000, guid: 16383dd76e4ab1740bc4f24274356137, type: 3}
+  - {fileID: 8300000, guid: 6dfb45c1bc9befb4982c60bef51bc6fe, type: 3}
+  - {fileID: 8300000, guid: 9056fdc6dd8952f43ab4acb6fb0873f2, type: 3}
+  - {fileID: 8300000, guid: 6d37b886660d1514798eb01f432d76cb, type: 3}
+  - {fileID: 8300000, guid: aaac0ecaf409e434bb764ae8d7bffcfd, type: 3}
+  - {fileID: 8300000, guid: 5a39630d771c82143be65af8b24fe25f, type: 3}
+  - {fileID: 8300000, guid: 767c6fd8d84f54c40801a931ac6b50f4, type: 3}
+  - {fileID: 8300000, guid: 814a1e7f42fece04bacc326655ccbb1f, type: 3}
+  - {fileID: 8300000, guid: 50aa044a9d1680e4caaab9125f428a14, type: 3}
+  - {fileID: 8300000, guid: e682494f55604cc48acca94d5707563b, type: 3}
+  - {fileID: 8300000, guid: d0e2f4d6612192e4da1ceccd2655a1b9, type: 3}
+  - {fileID: 8300000, guid: c7d3eb7b85cf91d459c2a9c3f1fcf977, type: 3}
+  - {fileID: 8300000, guid: 088ac4ff623835247b88fd5a242f36ea, type: 3}
+  - {fileID: 8300000, guid: 5d0824f963eb6f14bbff143beb7efe4e, type: 3}
+  - {fileID: 8300000, guid: a371d83c14ef6654aa00a5bb4bc377ca, type: 3}
+  - {fileID: 8300000, guid: 3a734b8cfe2b4134ebecccba40780da5, type: 3}
+  - {fileID: 8300000, guid: 2d4ec98875db95145a70c24676804e4b, type: 3}
+  - {fileID: 8300000, guid: 8682a270cd5c3b341a54137e8d903dc3, type: 3}
+  - {fileID: 8300000, guid: be395e0ee1c3c104e90db52657cd0bf0, type: 3}
+  - {fileID: 8300000, guid: e7eeeb03465b29e499d402d1837b1565, type: 3}
+  capsules:
+  - capsuleId: Nespresso Original
+    keywords:
+    - nespresso original
+    - espresso original
+    - nespresso
+    - espresso
+    showClip: {fileID: 8300000, guid: 357210c29d619a0488dd6103894f25b9, type: 3}
+  - capsuleId: Nespresso Compostable
+    keywords:
+    - nespresso compostable
+    - espresso compostable
+    - compostable nespresso
+    showClip: {fileID: 8300000, guid: 8733b5ec9b252af4d8af54e7f224c5c8, type: 3}
+  - capsuleId: Dolce Gusto Original
+    keywords:
+    - dolce gusto original
+    - dolce gusto
+    - dolce
+    - dolce ghost
+    showClip: {fileID: 8300000, guid: 4b7b4b97fe09b7645a7bf68a3dc8c719, type: 3}
+  - capsuleId: Dolce Gusto Compatible
+    keywords:
+    - dolce gusto compatible
+    - compatible dolce
+    - dolce ghost compatible
+    - gusto compatible
+    showClip: {fileID: 8300000, guid: e80a71c0e1c2e8f41b311b6ccbdd191e, type: 3}
+  - capsuleId: A Modo Mio
+    keywords:
+    - a modo mio
+    - modo mio
+    - amodomio
+    - lavazza
+    - a model me
+    - a modern me
+    showClip: {fileID: 8300000, guid: c701ccdea708e4440a8570c71137044a, type: 3}
+  - capsuleId: Blue
+    keywords:
+    - blue
+    - blu
+    - blew
+    showClip: {fileID: 8300000, guid: 02990a4cba6997246a3eb5cde0f6a90f, type: 3}
+  - capsuleId: Diva Original
+    keywords:
+    - diva original
+    - diva
+    - deva
+    - deeva
+    showClip: {fileID: 8300000, guid: 479a33cf0f8840c4e8f519d4d191130c, type: 3}
+  currentState: 0
+--- !u!82 &1411305899
+AudioSource:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1411305897}
+  m_Enabled: 1
+  serializedVersion: 4
+  OutputAudioMixerGroup: {fileID: 0}
+  m_audioClip: {fileID: 0}
+  m_Resource: {fileID: 0}
+  m_PlayOnAwake: 0
+  m_Volume: 1
+  m_Pitch: 1
+  Loop: 0
+  Mute: 0
+  Spatialize: 0
+  SpatializePostEffects: 0
+  Priority: 128
+  DopplerLevel: 1
+  MinDistance: 1
+  MaxDistance: 500
+  Pan2D: 0
+  rolloffMode: 0
+  BypassEffects: 0
+  BypassListenerEffects: 0
+  BypassReverbZones: 0
+  rolloffCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    - serializedVersion: 3
+      time: 1
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  panLevelCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  spreadCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 0
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+  reverbZoneMixCustomCurve:
+    serializedVersion: 2
+    m_Curve:
+    - serializedVersion: 3
+      time: 0
+      value: 1
+      inSlope: 0
+      outSlope: 0
+      tangentMode: 0
+      weightedMode: 0
+      inWeight: 0.33333334
+      outWeight: 0.33333334
+    m_PreInfinity: 2
+    m_PostInfinity: 2
+    m_RotationOrder: 4
+--- !u!114 &1411305900
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1411305897}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 3bc03a4c19604ea394e364f8fc632928, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.whisper.unity::Whisper.Utils.MicrophoneRecord
+  maxLengthSec: 60
+  loop: 0
+  frequency: 16000
+  chunksLengthSec: 0.5
+  echo: 1
+  useVad: 1
+  vadUpdateRateSec: 0.1
+  vadContextSec: 30
+  vadLastSec: 1.25
+  vadThd: 0.3
+  vadFreqThd: 50
+  vadIndicatorImage: {fileID: 0}
+  vadStop: 1
+  dropVadPart: 1
+  vadStopTime: 1.5
+  microphoneDropdown: {fileID: 0}
+  microphoneDefaultLabel: Default microphone
+--- !u!114 &1411305901
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1411305897}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: d9370225a2ca94276b870d5f87b0db55, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: com.whisper.unity::Whisper.WhisperManager
+  logLevel: 1
+  modelPath: ggml-tiny.en.bin
+  isModelPathInStreamingAssets: 1
+  initOnAwake: 1
+  useGpu: 0
+  flashAttention: 0
+  language: en
+  translateToEnglish: 0
+  strategy: 0
+  noContext: 1
+  singleSegment: 0
+  enableTokens: 0
+  initialPrompt: 'Hey PEETA, show me all the capsules: Nespresso Original, Nespresso
+    Compatible, Dolce Gusto Original, Dolce Gusto Compatible, A Modo Mio, Blue, DIVA
+    Original.'
+  stepSec: 3
+  keepSec: 0.2
+  lengthSec: 10
+  updatePrompt: 1
+  dropOldBuffer: 0
+  useVad: 1
+  tokensTimestamps: 0
+  audioCtx: 0
+--- !u!4 &1411305902
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1411305897}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0.07845, y: 0, z: -7.59355}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &1412780053
 GameObject:
   m_ObjectHideFlags: 0
@@ -18062,7 +18436,7 @@ RectTransform:
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0, y: 0}
   m_AnchorMax: {x: 0, y: 1}
-  m_AnchoredPosition: {x: 260, y: 0}
+  m_AnchoredPosition: {x: 250, y: 0}
   m_SizeDelta: {x: 500, y: 0}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1416144390
@@ -19266,10 +19640,10 @@ RectTransform:
   - {fileID: 1751424020}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 145, y: -40}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1577850886
 MonoBehaviour:
@@ -19963,7 +20337,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!224 &1621022288
 RectTransform:
   m_ObjectHideFlags: 0
@@ -20778,7 +21152,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -22271,7 +22645,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -22754,10 +23128,10 @@ RectTransform:
   - {fileID: 849935394}
   m_Father: {fileID: 1026364024}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
-  m_AnchorMin: {x: 0, y: 0}
-  m_AnchorMax: {x: 0, y: 0}
-  m_AnchoredPosition: {x: 0, y: 0}
-  m_SizeDelta: {x: 0, y: 0}
+  m_AnchorMin: {x: 0, y: 1}
+  m_AnchorMax: {x: 0, y: 1}
+  m_AnchoredPosition: {x: 145, y: -130}
+  m_SizeDelta: {x: 90, y: 80}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!114 &1917795292
 MonoBehaviour:
@@ -23650,7 +24024,7 @@ MonoBehaviour:
   m_fontSizeMax: 72
   m_fontStyle: 0
   m_HorizontalAlignment: 1
-  m_VerticalAlignment: 256
+  m_VerticalAlignment: 512
   m_textAlignment: 65535
   m_characterSpacing: 0
   m_characterHorizontalScale: 1
@@ -33816,8 +34190,8 @@ MonoBehaviour:
   invertiDirezioneY: 1
   quotaYAlbero: 0
   scalaGeneraleAlbero: 2
-  moltiplicatoreAltezzaAlbero: 1.2
-  moltiplicatoreLarghezzaAlbero: 1.2
+  moltiplicatoreAltezzaAlbero: 1
+  moltiplicatoreLarghezzaAlbero: 1
   numeroPianiAlbero: 5
   musicSource: {fileID: 597145905}
   luciSullAlbero:
@@ -34610,6 +34984,7 @@ SceneRoots:
   - {fileID: 1236221396}
   - {fileID: 1277550333}
   - {fileID: 1304538873}
+  - {fileID: 1411305902}
   - {fileID: 264591921}
   - {fileID: 1233900539}
   - {fileID: 1970150304}
