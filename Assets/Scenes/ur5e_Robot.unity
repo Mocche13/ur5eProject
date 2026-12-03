@@ -2395,7 +2395,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6598815579406187037, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
       propertyPath: m_IsActive
-      value: 0
+      value: 1
       objectReference: {fileID: 0}
     - target: {fileID: 8477477680821523469, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
       propertyPath: m_Enabled
@@ -4086,7 +4086,7 @@ MonoBehaviour:
       m_Calls:
       - m_Target: {fileID: 1304538868}
         m_TargetAssemblyTypeName: CapsuleCatalogUI, Assembly-CSharp
-        m_MethodName: OnBackButtonPressed
+        m_MethodName: OnBackPressed
         m_Mode: 1
         m_Arguments:
           m_ObjectArgument: {fileID: 0}
@@ -16350,9 +16350,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RadialCapsuleCarousel
   leftControllerAnchor: {fileID: 1570912216}
-  heightAboveController: 0.12
-  radius: 0.16
-  miniCapsuleScale: 0.35
+  heightAboveController: 0.05
+  forwardOffsetFromController: 0.05
+  radius: 0.1
+  miniCapsuleScale: 0.25
   capsules:
   - {fileID: 11400000, guid: ef3c4e6f3ee617948b7536d4ea8cb939, type: 2}
   - {fileID: 11400000, guid: 8558c0102264dbd48b21ec72c4d5cc1f, type: 2}
@@ -16366,7 +16367,6 @@ MonoBehaviour:
   continuousOrbitSpeed: 18
   selfSpinSpeed: 30
   selectedScaleMultiplier: 1.35
-  unselectedScaleMultiplier: 0.75
   wheelAudioSource: {fileID: 0}
   wheelTickClip: {fileID: 0}
   degreesPerTick: 25

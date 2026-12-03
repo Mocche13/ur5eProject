@@ -6,12 +6,14 @@ public class RadialCapsuleCarousel : MonoBehaviour
     [Header("Ancoraggio Controller Sinistro")]
     [Tooltip("Trascina qui il Transform del Controller Sinistro (es. LeftHand Controller)")]
     public Transform leftControllerAnchor;
-    [Tooltip("Altezza sopra il controller sinistro (in metri, es. 0.12)")]
-    public float heightAboveController = 0.12f;
-    [Tooltip("Raggio dell'anello attorno al controller sinistro (in metri, es. 0.16)")]
-    public float radius = 0.16f;
-    [Tooltip("Scala generale delle miniature sul controller (es. 0.35)")]
-    public float miniCapsuleScale = 0.35f;
+    [Tooltip("Altezza sopra il controller sinistro (in metri, es. 0.10)")]
+    public float heightAboveController = 0.10f;
+    [Tooltip("Spostamento in avanti rispetto al controller sinistro (in metri, es. 0.05)")]
+    public float forwardOffsetFromController = 0.05f;
+    [Tooltip("Raggio dell'anello attorno al controller sinistro (in metri, es. 0.15)")]
+    public float radius = 0.15f;
+    [Tooltip("Scala generale delle miniature sul controller (es. 0.15)")]
+    public float miniCapsuleScale = 0.15f;
 
     [Header("Dati Capsule (inserisci le 7 capsule)")]
     public List<CapsuleData> capsules = new List<CapsuleData>();
@@ -22,10 +24,8 @@ public class RadialCapsuleCarousel : MonoBehaviour
     public float ringSmoothSpeed = 8f;
     public float continuousOrbitSpeed = 25f;
     public float selfSpinSpeed = 45f;
-    [Tooltip("Ingrandimento della capsula selezionata")]
-    public float selectedScaleMultiplier = 2.2f;
-    [Tooltip("Riduzione delle capsule NON selezionate per far risaltare quella scelta")]
-    public float unselectedScaleMultiplier = 0.75f;
+    [Tooltip("Ingrandimento della capsula selezionata al centro sopra la mano")]
+    public float selectedScaleMultiplier = 2.5f;
 
     [Header("Audio Scorrimento (Opzionale)")]
     public AudioSource wheelAudioSource;
@@ -42,8 +42,6 @@ public class RadialCapsuleCarousel : MonoBehaviour
     private List<Vector3> baseScales = new List<Vector3>();
     private int selectedIndex = -1;
     private float currentRingAngle = 0f;
-    private float targetRingAngle = 0f;
-    private float lastTickAngle = 0f;
     private bool isVisible = true;
     private bool isOrbitingContinuously = true;
 
@@ -83,10 +81,16 @@ public class RadialCapsuleCarousel : MonoBehaviour
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
 
-            // Collider dimensionato per il raggio del controller destro
+            // Disattiva eventuali collider grandi dentro il prefab 3D
+            foreach (var childCol in instance.GetComponentsInChildren<Collider>())
+            {
+                childCol.enabled = false;
+            }
+
+            // Unico collider compatto sullo slot per il raggio del controller destro
             SphereCollider col = slot.GetComponent<SphereCollider>();
             if (col == null) col = slot.AddComponent<SphereCollider>();
-            col.radius = 0.15f;
+            col.radius = 0.045f;
 
             CapsuleItemInteractable interactable = slot.GetComponent<CapsuleItemInteractable>();
             if (interactable == null) interactable = slot.AddComponent<CapsuleItemInteractable>();
@@ -99,14 +103,18 @@ public class RadialCapsuleCarousel : MonoBehaviour
 
     void LateUpdate()
     {
-        // Segue continuamente il controller sinistro mantenendosi orizzontale
         if (leftControllerAnchor != null)
         {
-            transform.position = leftControllerAnchor.position + Vector3.up * heightAboveController;
             Vector3 flatForward = leftControllerAnchor.forward;
             flatForward.y = 0f;
-            if (flatForward.sqrMagnitude > 0.001f)
-                transform.rotation = Quaternion.LookRotation(flatForward);
+            if (flatForward.sqrMagnitude < 0.001f) flatForward = Vector3.forward;
+            flatForward.Normalize();
+
+            transform.position = leftControllerAnchor.position
+                               + Vector3.up * heightAboveController
+                               + flatForward * forwardOffsetFromController;
+
+            transform.rotation = Quaternion.LookRotation(flatForward);
         }
     }
 
@@ -117,31 +125,21 @@ public class RadialCapsuleCarousel : MonoBehaviour
         if (isOrbitingContinuously)
         {
             currentRingAngle = (currentRingAngle + continuousOrbitSpeed * Time.deltaTime) % 360f;
+            PositionOrbitingSlots(currentRingAngle);
         }
-        else
+        else if (selectedIndex >= 0 && selectedIndex < spawnedSlots.Count)
         {
-            currentRingAngle = Mathf.LerpAngle(currentRingAngle, targetRingAngle, Time.deltaTime * ringSmoothSpeed);
+            // La capsula selezionata va al centro sopra il controller sinistro e si ingrandisce
+            Transform selectedSlot = spawnedSlots[selectedIndex];
+            selectedSlot.localPosition = Vector3.Lerp(selectedSlot.localPosition, Vector3.zero, Time.deltaTime * ringSmoothSpeed);
+            selectedSlot.Rotate(Vector3.up, selfSpinSpeed * Time.deltaTime, Space.Self);
 
-            if (Mathf.Abs(Mathf.DeltaAngle(lastTickAngle, currentRingAngle)) >= degreesPerTick)
-            {
-                lastTickAngle = currentRingAngle;
-                PlayWheelTick();
-            }
-        }
-
-        PositionSlots(currentRingAngle);
-    }
-
-    private void PlayWheelTick()
-    {
-        if (wheelAudioSource != null && wheelTickClip != null)
-        {
-            wheelAudioSource.pitch = Random.Range(0.95f, 1.05f);
-            wheelAudioSource.PlayOneShot(wheelTickClip, tickVolume);
+            Vector3 targetScale = baseScales[selectedIndex] * selectedScaleMultiplier;
+            selectedSlot.localScale = Vector3.Lerp(selectedSlot.localScale, targetScale, Time.deltaTime * 10f);
         }
     }
 
-    private void PositionSlots(float ringOffsetDeg)
+    private void PositionOrbitingSlots(float ringOffsetDeg)
     {
         int count = spawnedSlots.Count;
         float stepDeg = (arcAngle >= 359f) ? (360f / count) : (arcAngle / Mathf.Max(1, count - 1));
@@ -158,16 +156,7 @@ public class RadialCapsuleCarousel : MonoBehaviour
             );
             spawnedSlots[i].localPosition = localPos;
             spawnedSlots[i].Rotate(Vector3.up, selfSpinSpeed * Time.deltaTime, Space.Self);
-
-            // Contrasto scala: se una capsula è selezionata diventa 2.2x, le altre 0.75x
-            float targetMult = 1f;
-            if (!isOrbitingContinuously && selectedIndex >= 0)
-            {
-                targetMult = (i == selectedIndex) ? selectedScaleMultiplier : unselectedScaleMultiplier;
-            }
-
-            Vector3 desiredScale = baseScales[i] * targetMult;
-            spawnedSlots[i].localScale = Vector3.Lerp(spawnedSlots[i].localScale, desiredScale, Time.deltaTime * 10f);
+            spawnedSlots[i].localScale = Vector3.Lerp(spawnedSlots[i].localScale, baseScales[i], Time.deltaTime * 10f);
         }
     }
 
@@ -184,15 +173,17 @@ public class RadialCapsuleCarousel : MonoBehaviour
         }
     }
 
-    // --- METODI CHIAMATI DA PEETA (VOCE) ---
+    // --- METODI CHIAMATI DA PEETA (VOCE) O TASTO BACK ---
     public void ShowAllOrbiting()
     {
         isVisible = true;
         isOrbitingContinuously = true;
         selectedIndex = -1;
 
-        foreach (var slot in spawnedSlots)
-            slot.gameObject.SetActive(true);
+        for (int i = 0; i < spawnedSlots.Count; i++)
+        {
+            spawnedSlots[i].gameObject.SetActive(true);
+        }
 
         if (catalogUI != null)
             catalogUI.HideDetails();
@@ -221,28 +212,12 @@ public class RadialCapsuleCarousel : MonoBehaviour
         isVisible = true;
         isOrbitingContinuously = false;
         selectedIndex = index;
-        lastTickAngle = currentRingAngle;
 
-        foreach (var slot in spawnedSlots)
-            slot.gameObject.SetActive(true);
-
-        // Porta la capsula selezionata sul lato del carosello rivolto verso gli occhi dell'utente
-        float camAngleDeg = 0f;
-        if (Camera.main != null)
+        // Mostra SOLO la capsula selezionata e nasconde momentaneamente le altre 6
+        for (int i = 0; i < spawnedSlots.Count; i++)
         {
-            Vector3 toCamWorld = Camera.main.transform.position - transform.position;
-            toCamWorld.y = 0f;
-            if (toCamWorld.sqrMagnitude > 0.001f)
-            {
-                Vector3 toCamLocal = transform.InverseTransformDirection(toCamWorld.normalized);
-                camAngleDeg = Mathf.Atan2(toCamLocal.x, toCamLocal.z) * Mathf.Rad2Deg;
-            }
+            spawnedSlots[i].gameObject.SetActive(i == selectedIndex);
         }
-
-        int count = spawnedSlots.Count;
-        float stepDeg = (arcAngle >= 359f) ? (360f / count) : (arcAngle / Mathf.Max(1, count - 1));
-        float selectedBaseDeg = (arcAngle >= 359f) ? (selectedIndex * stepDeg) : (-arcAngle * 0.5f + selectedIndex * stepDeg);
-        targetRingAngle = camAngleDeg - selectedBaseDeg;
 
         if (catalogUI != null)
             catalogUI.ShowDetails(capsules[selectedIndex]);

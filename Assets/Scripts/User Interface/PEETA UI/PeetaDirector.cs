@@ -73,7 +73,6 @@ public class PeetaDirector : MonoBehaviour
         microphoneRecord.OnRecordStop += OnAudioRecorded;
         microphoneRecord.StartRecord();
 
-        // Parte già in BrowsingCarousel perché la giostra è visibile all'avvio
         currentState = PeetaState.BrowsingCarousel;
 
         if (welcomeClips != null && welcomeClips.Length > 0)
@@ -111,7 +110,7 @@ public class PeetaDirector : MonoBehaviour
         microphoneRecord.StartRecord();
     }
 
-    // --- METODI CHIAMATI DAL CONTROLLER VR (Sincronizzano PEETA) ---
+    // --- METODI CHIAMATI DAL CONTROLLER VR ---
 
     public void NotifyCapsuleSelectedFromController(string capsuleName)
     {
@@ -144,13 +143,14 @@ public class PeetaDirector : MonoBehaviour
 
     private CapsuleVoiceEntry FindEntryByCapsuleName(string capsuleName)
     {
+        if (string.IsNullOrWhiteSpace(capsuleName)) return null;
+        string target = capsuleName.ToLower().Trim();
+
         foreach (var cap in capsules)
         {
-            if (!string.IsNullOrWhiteSpace(cap.capsuleId) &&
-                capsuleName.ToLower().Contains(cap.capsuleId.ToLower()))
-            {
+            if (string.IsNullOrWhiteSpace(cap.capsuleId)) continue;
+            if (cap.capsuleId.ToLower().Trim() == target)
                 return cap;
-            }
         }
         return null;
     }
@@ -207,7 +207,6 @@ public class PeetaDirector : MonoBehaviour
                     selectedQuantity = extractedQty;
                     currentState = PeetaState.AwaitingConfirmation;
 
-                    // Aggiorna anche il display del tastierino VR con il numero detto a voce!
                     if (catalogUI != null)
                         catalogUI.SetQuantityFromVoice(extractedQty);
 
@@ -326,7 +325,7 @@ public class PeetaDirector : MonoBehaviour
             carousel.HideCarousel();
     }
 
-    // --- GESTIONE AUDIO (evita sovrapposizioni se clicchi velocemente) ---
+    // --- GESTIONE AUDIO ---
 
     private void StartSpeech(IEnumerator routine)
     {
