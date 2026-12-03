@@ -13,6 +13,8 @@ public class RobotProgram : MonoBehaviour
 
     [Header("Riferimenti")]
     public RobotMotionController motion;
+    [Tooltip("Torretta semaforica collegata allo stato del robot/ciclo.")]
+    public RobotBeaconController beacon;
     [Tooltip("Oggetto che definisce la posa di presa (target) del TCP.")]
     public Transform liveTarget;
     [Tooltip("Trascina qui le due ganasce che hanno lo script Clamping.")]
@@ -36,6 +38,8 @@ public class RobotProgram : MonoBehaviour
 
     public bool IsRunning => running;
     public int CurrentPlaceIndex => currentPlaceIndex;
+
+    private RobotBeaconController ActiveBeacon => beacon != null ? beacon : (motion != null ? motion.beacon : null);
 
     // Aggiorna automaticamente il numero di slot nell'Inspector
     private void OnValidate()
@@ -72,12 +76,15 @@ public class RobotProgram : MonoBehaviour
     private void Awake()
     {
         if (motion == null) motion = GetComponent<RobotMotionController>();
+        if (beacon == null && motion != null) beacon = motion.beacon;
     }
 
     private void Start()
     {
         if (applyHomeOnStart && motion != null && motion.robot != null && placementPoses.Count > 0)
             motion.robot.SetJointAngles(placementPoses[0].anglesDeg);
+
+        ActiveBeacon?.SetReadyIdle();
     }
 
     // ------------------------------------------------------------------
@@ -90,21 +97,25 @@ public class RobotProgram : MonoBehaviour
         if (motion == null)
         {
             Debug.LogError("[RobotProgram] RobotMotionController mancante.", this);
+            ActiveBeacon?.SetError();
             return;
         }
         if (running)
         {
             Debug.LogWarning("[RobotProgram] Ciclo Pick & Place già in esecuzione.", this);
+            ActiveBeacon?.SetWaitingOrWarning();
             return;
         }
         if (liveTarget == null)
         {
             Debug.LogWarning("[RobotProgram] Live target non assegnato.", this);
+            ActiveBeacon?.SetWaitingOrWarning();
             return;
         }
         if (placementPoses == null || placementPoses.Count == 0)
         {
             Debug.LogWarning("[RobotProgram] Nessuna posizione di piazzamento configurata.", this);
+            ActiveBeacon?.SetError();
             return;
         }
 
@@ -115,11 +126,24 @@ public class RobotProgram : MonoBehaviour
     public void ResetPlacementSequence()
     {
         currentPlaceIndex = 0;
+        if (!running)
+        {
+            ActiveBeacon?.SetReadyIdle();
+        }
+    }
+
+    /// <summary>Interrompe eventuali coroutine attive e riporta lo stato del ciclo a fermo/pronto.</summary>
+    public void ForceResetState()
+    {
+        StopAllCoroutines();
+        running = false;
+        currentPlaceIndex = 0;
     }
 
     private IEnumerator PickAndPlaceRoutine()
     {
         running = true;
+        ActiveBeacon?.SetRobotMoving();
 
         // 1. Posizione intermedia (avvicinamento ad angoli precisi)
         if (useIntermediatePose && intermediateAnglesDeg != null && intermediateAnglesDeg.Length == UR5eRobotModel.JointCount)
@@ -128,6 +152,7 @@ public class RobotProgram : MonoBehaviour
             if (!motion.LastMoveSucceeded)
             {
                 Debug.LogWarning("[RobotProgram] Sequenza interrotta durante il passaggio alla posa intermedia.");
+                ActiveBeacon?.SetError();
                 running = false;
                 yield break;
             }
@@ -138,11 +163,13 @@ public class RobotProgram : MonoBehaviour
         if (!motion.LastMoveSucceeded)
         {
             Debug.LogWarning("[RobotProgram] Sequenza interrotta: target irraggiungibile.");
+            ActiveBeacon?.SetError();
             running = false;
             yield break;
         }
 
         // 3. Chiusura pinza (Grab) e attesa del completamento
+        ActiveBeacon?.SetRobotMoving();
         if (grippers != null && grippers.Length > 0)
         {
             foreach (var g in grippers)
@@ -157,6 +184,7 @@ public class RobotProgram : MonoBehaviour
             }
         }
 
+        ActiveBeacon?.SetWaitingOrWarning();
         yield return new WaitForSeconds(0.2f); // breve pausa di stabilizzazione
 
         // 4. Movimento verso la posizione di piazzamento corrente (angoli dei giunti)
@@ -165,11 +193,13 @@ public class RobotProgram : MonoBehaviour
         if (!motion.LastMoveSucceeded)
         {
             Debug.LogWarning($"[RobotProgram] Sequenza interrotta durante il movimento verso la posa di piazzamento {currentPlaceIndex}.");
+            ActiveBeacon?.SetError();
             running = false;
             yield break;
         }
 
         // 5. Apertura pinza e rilascio oggetto (Release)
+        ActiveBeacon?.SetRobotMoving();
         if (grippers != null && grippers.Length > 0)
         {
             foreach (var g in grippers)
@@ -188,6 +218,7 @@ public class RobotProgram : MonoBehaviour
         currentPlaceIndex = (currentPlaceIndex + 1) % placementPoses.Count;
 
         running = false;
+        ActiveBeacon?.SetReadyIdle();
     }
 
     private bool AreGrippersMoving()
@@ -222,9 +253,9 @@ public class RobotProgram : MonoBehaviour
         {
             Vector3 p = liveTarget.position;
             float L = 0.08f;
-            Gizmos.color = Color.red;   Gizmos.DrawLine(p, p + liveTarget.right * L);
+            Gizmos.color = Color.red; Gizmos.DrawLine(p, p + liveTarget.right * L);
             Gizmos.color = Color.green; Gizmos.DrawLine(p, p + liveTarget.up * L);
-            Gizmos.color = Color.blue;  Gizmos.DrawLine(p, p + liveTarget.forward * L);
+            Gizmos.color = Color.blue; Gizmos.DrawLine(p, p + liveTarget.forward * L);
 
             if (motion != null && motion.robot != null && motion.robot.tcp != null)
             {

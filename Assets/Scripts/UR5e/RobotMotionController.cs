@@ -10,6 +10,9 @@ public class RobotMotionController : MonoBehaviour
 {
     public UR5eRobotModel robot;
 
+    [Header("Torretta Andon / Semaforo")]
+    public RobotBeaconController beacon;
+
     [Header("MoveJ (spazio dei giunti)")]
     [Tooltip("Velocità del giunto più lento da spostare (°/s). UR5e: max 180°/s.")]
     public float jointSpeedDeg = 60f;
@@ -28,12 +31,14 @@ public class RobotMotionController : MonoBehaviour
     private void Awake()
     {
         if (robot == null) robot = GetComponent<UR5eRobotModel>();
+        if (beacon == null) beacon = FindObjectOfType<RobotBeaconController>();
     }
 
     private bool Ready()
     {
         if (robot != null && robot.Initialize()) return true;
         Debug.LogError("[RobotMotionController] UR5eRobotModel mancante o non configurato.", this);
+        beacon?.SetError();
         return false;
     }
 
@@ -42,6 +47,7 @@ public class RobotMotionController : MonoBehaviour
     {
         runId++;
         IsMoving = false;
+        beacon?.SetWaitingOrWarning();
     }
 
     private void Finish(int id, bool success)
@@ -49,6 +55,12 @@ public class RobotMotionController : MonoBehaviour
         if (id != runId) return;
         LastMoveSucceeded = success;
         IsMoving = false;
+
+        if (beacon != null)
+        {
+            if (success) beacon.SetReadyIdle();
+            else beacon.SetError();
+        }
     }
 
     /// <summary>Prova a risolvere l'IK senza muovere il robot (utile per controllare la raggiungibilità).</summary>
@@ -73,6 +85,7 @@ public class RobotMotionController : MonoBehaviour
                              "Errore residuo: " + (r.positionError * 1000f).ToString("F1") + " mm, " +
                              r.rotationErrorDeg.ToString("F1") + "°");
             LastMoveSucceeded = false;
+            beacon?.SetError();
             yield break;
         }
 
@@ -87,6 +100,7 @@ public class RobotMotionController : MonoBehaviour
         int myId = ++runId;
         IsMoving = true;
         LastMoveSucceeded = false;
+        beacon?.SetRobotMoving();
 
         int n = UR5eRobotModel.JointCount;
         float[] start = robot.GetAngles();

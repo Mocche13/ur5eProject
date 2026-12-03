@@ -1,5 +1,5 @@
-using UnityEngine;
 using System.Collections.Generic;
+using UnityEngine;
 
 public class RandomSpawner : MonoBehaviour
 {
@@ -25,16 +25,123 @@ public class RandomSpawner : MonoBehaviour
     public float distanzaMinima = 0.08f;
     public int tentativiMassimi = 30;
 
+    [Header("Pulizia Extra al Reset")]
+    [Tooltip("Se attivo, al reset cancella anche qualsiasi oggetto in scena che corrisponda ai prefabsDaSpawnare (anche se spostato sul tavolo nero o non tracciato in lista).")]
+    public bool cancellaTuttiGliOggettiDeiPrefab = true;
+    [Tooltip("Se attivo, cancella al reset anche oggetti con 'capsul' o 'capsule' nel nome (case-insensitive).")]
+    public bool cancellaAncheNomiConCapsula = true;
+    [Tooltip("Opzionale: trascina qui il tavolo nero per distruggere eventuali oggetti appoggiati sopra di esso al reset.")]
+    public Transform tavoloNero;
+    public float raggioPuliziaTavoloNero = 1.5f;
+    public float altezzaMaxSopraTavoloNero = 0.30f;
+
+    private readonly List<GameObject> oggettiGenerati = new List<GameObject>();
+
     void Start()
     {
         GeneraOggettiRandomici();
     }
 
-    void GeneraOggettiRandomici()
+    /// <summary>Elimina le capsule generate in precedenza e le rigenera da capo.</summary>
+    public void RigeneraOggetti()
     {
-        if (prefabsDaSpawnare.Length != quantitaPerOggetto.Length)
+        PulisciOggettiGenerati();
+        GeneraOggettiRandomici();
+    }
+
+    public void PulisciOggettiGenerati()
+    {
+        for (int i = oggettiGenerati.Count - 1; i >= 0; i--)
         {
-            Debug.LogError("Il numero di prefabs e delle quantità deve essere uguale!");
+            if (oggettiGenerati[i] != null)
+            {
+                Destroy(oggettiGenerati[i]);
+            }
+        }
+        oggettiGenerati.Clear();
+
+        if (cancellaTuttiGliOggettiDeiPrefab || cancellaAncheNomiConCapsula)
+        {
+            GameObject[] tuttiGliOggetti = FindObjectsByType<GameObject>(FindObjectsSortMode.None);
+
+            for (int i = 0; i < tuttiGliOggetti.Length; i++)
+            {
+                GameObject go = tuttiGliOggetti[i];
+                if (go == null) continue;
+                if (!go.scene.IsValid()) continue;
+                if (go == gameObject || (contenitoreBatch != null && go == contenitoreBatch.gameObject)) continue;
+                if (tavoloNero != null && (go.transform == tavoloNero || go.transform.IsChildOf(tavoloNero))) continue;
+
+                if (CorrispondeAiPrefab(go))
+                {
+                    Destroy(go);
+                }
+            }
+        }
+
+        if (tavoloNero != null)
+        {
+            Collider[] vicini = Physics.OverlapSphere(tavoloNero.position, raggioPuliziaTavoloNero);
+            for (int i = 0; i < vicini.Length; i++)
+            {
+                if (vicini[i] == null) continue;
+                GameObject targetObj = vicini[i].gameObject;
+                if (targetObj == null || targetObj == gameObject) continue;
+                if (targetObj.transform == tavoloNero || targetObj.transform.IsChildOf(tavoloNero)) continue;
+                if (targetObj.GetComponentInParent<UR5eRobotModel>() != null) continue;
+                if (targetObj.GetComponentInParent<RandomSpawner>() != null) continue;
+                if (targetObj.GetComponentInParent<RobotBeaconController>() != null) continue;
+
+                float dy = targetObj.transform.position.y - tavoloNero.position.y;
+                if (dy >= -0.05f && dy <= altezzaMaxSopraTavoloNero)
+                {
+                    Destroy(targetObj);
+                }
+            }
+        }
+    }
+
+    private bool CorrispondeAiPrefab(GameObject go)
+    {
+        string goName = go.name;
+        string lowerName = goName.ToLowerInvariant();
+
+        if (cancellaAncheNomiConCapsula && (lowerName.Contains("capsul") || lowerName.Contains("capsule")))
+        {
+            return true;
+        }
+
+        if (cancellaTuttiGliOggettiDeiPrefab && prefabsDaSpawnare != null)
+        {
+            for (int p = 0; p < prefabsDaSpawnare.Length; p++)
+            {
+                GameObject prefab = prefabsDaSpawnare[p];
+                if (prefab == null) continue;
+
+                string basePrefabName = prefab.name.EndsWith("_prefab")
+                    ? prefab.name.Substring(0, prefab.name.Length - "_prefab".Length)
+                    : prefab.name;
+
+                if (goName == prefab.name ||
+                    goName.StartsWith(prefab.name + " (") ||
+                    goName.StartsWith(prefab.name + "_") ||
+                    goName == basePrefabName ||
+                    goName.StartsWith(basePrefabName + " (") ||
+                    goName.StartsWith(basePrefabName + "_"))
+                {
+                    return true;
+                }
+            }
+        }
+
+        return false;
+    }
+
+    public void GeneraOggettiRandomici()
+    {
+        if (prefabsDaSpawnare == null || quantitaPerOggetto == null || prefabsDaSpawnare.Length != quantitaPerOggetto.Length)
+        {
+            Debug.LogError("Il numero di prefabs e delle quantità deve essere uguale!", this);
             return;
         }
 
@@ -117,10 +224,11 @@ public class RandomSpawner : MonoBehaviour
 
                     // Rende la capsula figlia di Batch mantenendo posizione e scala nel mondo
                     istanza.transform.SetParent(parentTarget, true);
+                    oggettiGenerati.Add(istanza);
                 }
                 else
                 {
-                    Debug.LogWarning($"Nessuna posizione libera trovata per {prefab.name}.");
+                    Debug.LogWarning($"Nessuna posizione libera trovata per {prefab.name}.", this);
                 }
             }
         }

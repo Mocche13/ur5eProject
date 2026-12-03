@@ -1,766 +1,597 @@
-using System;
+using UnityEngine;
 using System.Collections;
 using System.Collections.Generic;
-using UnityEngine;
-using UnityEngine.EventSystems;
-using UnityEngine.Rendering;
+using UnityEngine.XR.Interaction.Toolkit;
 
-public class AuxPowerOverrideController : MonoBehaviour, IPointerClickHandler
+[RequireComponent(typeof(AudioSource))]
+public class AuxPowerOverrideController : MonoBehaviour
 {
-    [Serializable]
-    public class JointBeatConfig
-    {
-        public Transform joint;
-        public Vector3 eulerAmplitude = new Vector3(0f, 12f, 8f);
-        public float phaseOffset = 0f;
-    }
+    [Header("Distanza Interazione Scatola")]
+    [Tooltip("Distanza massima in metri da cui è possibile cliccare o attivare la scatola")]
+    public float maxInteractionDistance = 1.5f;
+    [Tooltip("Opzionale: trascina qui la testa del giocatore (Main Camera) o la mano. Se vuoto usa Camera.main.")]
+    public Transform playerReference;
 
-    private struct SavedLightState
-    {
-        public Light light;
-        public bool wasLightEnabled;
-        public float originalIntensity;
-        public Color originalColor;
-    }
+    [Header("Effetto Blackout Iniziale")]
+    [Tooltip("Secondi di buio totale prima che si accendano albero, luci e musica")]
+    public float blackoutDuration = 2.0f;
 
-    private struct SavedEnvironmentState
-    {
-        public AmbientMode ambientMode;
-        public float ambientIntensity;
-        public Color ambientSkyColor;
-        public Color ambientEquatorColor;
-        public Color ambientGroundColor;
-        public float reflectionIntensity;
-    }
-
-    [Header("Trigger Scatola (Click / Raycast)")]
-    public bool allowMouseClickOnCollider = true;
-    public Camera raycastCamera;
-    public float maxClickDistance = 25f;
-
-    [Header("Sequenza Blackout & Attivazione")]
-    public float blackoutDelaySeconds = 3.0f;
-    public GameObject hiddenPropRoot;
-    public bool buildProceduralTreeIfRootEmpty = true;
-    [Range(0f, 0.2f)]
-    public float blackoutAmbientIntensity = 0.0f;
-    [Range(0f, 0.2f)]
-    public float blackoutReflectionIntensity = 0.0f;
-
-    [Header("Posizionamento Albero Rispetto a 2 Muri")]
-    public Transform muroRiferimentoX;
-    public float distanzaDaMuroX = 1.5f;
-    public bool invertiDirezioneX = false;
-
-    public Transform muroRiferimentoY;
-    public float distanzaDaMuroY = 1.5f;
-    public bool invertiDirezioneY = false;
-
-    public float quotaYAlbero = 0f;
-
-    [Header("Dimensioni Albero Procedurale")]
-    [Tooltip("Moltiplicatore generale dell'albero (es. 1.8 o 2.5 per farlo ben visibile e grande)")]
-    public float scalaGeneraleAlbero = 2.0f;
-    [Tooltip("Moltiplicatore dell'altezza verticale dell'albero")]
-    public float moltiplicatoreAltezzaAlbero = 1.2f;
-    [Tooltip("Moltiplicatore della larghezza (raggio) dei rami/coni")]
-    public float moltiplicatoreLarghezzaAlbero = 1.2f;
-    [Range(2, 8)]
-    public int numeroPianiAlbero = 4;
-
-    [Header("3 Luci sull'Albero & Ritmo Audio")]
-    public AudioSource musicSource;
-    public List<Light> luciSullAlbero = new List<Light>();
-    public List<Light> reactiveLights = new List<Light>();
-    public float minReactiveIntensity = 0.2f;
-    public float maxReactiveIntensity = 6.5f;
+    [Header("Audio & Sincronizzazione")]
+    public AudioClip christmasMusic;
+    [Range(0f, 1f)]
+    public float volume = 0.7f;
+    [Range(1f, 50f)]
     public float beatSensitivity = 18f;
-    public float lightSmoothSpeed = 14f;
-    public Color[] partyColors = new Color[]
-    {
-        new Color(1.0f, 0.22f, 0.25f),
-        new Color(0.20f, 0.95f, 0.45f),
-        new Color(0.25f, 0.70f, 1.0f),
-        new Color(1.0f, 0.80f, 0.20f)
+
+    [Header("Buio Ambientale & Luci della Stanza")]
+    [Tooltip("Abbassa la luce ambientale globale (Skybox/Environment) per rendere la stanza davvero buia")]
+    [Range(0f, 1f)]
+    public float christmasAmbientIntensity = 0.05f;
+
+    [Tooltip("Luci principali della stanza che si spengono quando parte il Natale")]
+    public Light[] roomLightsToTurnOff;
+    [Range(0f, 0.5f)]
+    public float dimmedRoomIntensity = 0f;
+
+    [Tooltip("Luci della stanza che normalmente sono SPENTE e si accendono/pulsano solo col Natale")]
+    public Light[] roomLightsToPulse;
+    public bool colorCycleRoomLights = true;
+    public float pulseMinIntensity = 0.2f;
+    public float pulseMaxIntensity = 1.8f;
+
+    [Header("Posizione, Albero & Intensità Lucine")]
+    public Transform treeSpawnPoint;
+    public float treeHeight = 2.8f;
+    public int lightBulbsCount = 50;
+    [Range(0.05f, 1.5f)]
+    public float treeLightMaxIntensity = 0.45f;
+    [Range(0.5f, 3.0f)]
+    public float treeLightRange = 1.4f;
+    public bool useURP = true;
+
+    [Header("Pacchi Regalo")]
+    public bool generateGifts = true;
+    public int giftCount = 6;
+
+    [Header("Feedback Tasto sulla Scatola")]
+    public Vector3 pressedOffset = new Vector3(0f, -0.015f, 0f);
+    public float vrCooldown = 0.5f;
+
+    private AudioSource audioSource;
+    private GameObject treeRoot;
+    private List<Renderer> lightRenderers = new List<Renderer>();
+    private List<Color> lightColors = new List<Color>();
+    private List<Light> treePointLights = new List<Light>();
+
+    private float[] originalOffLightIntensities;
+    private Color[] originalPulseLightColors;
+    private float originalAmbientIntensity;
+    private float originalReflectionIntensity;
+
+    private bool isChristmasActive = false;
+    private bool isTransitioning = false;
+    private Vector3 initialButtonPos;
+    private float lastTriggerTime = -1f;
+
+    private float[] spectrumData = new float[64];
+    private float currentBeatIntensity = 0f;
+    private int colorStepIndex = 0;
+    private float lastBeatPeakTime = 0f;
+
+    private readonly Color[] partyPalette = {
+        Color.red,
+        Color.green,
+        new Color(0.1f, 0.5f, 1f),   // Blu elettrico
+        new Color(1f, 0.8f, 0.1f),   // Oro caldo
+        new Color(0.9f, 0.1f, 0.8f), // Magenta
+        Color.cyan
     };
 
-    [Header("Braccio Robot a Tempo di Musica")]
-    public List<JointBeatConfig> robotJoints = new List<JointBeatConfig>();
-    public float beatFrequencyHz = 2.0f;
-    public float danceMasterAmplitude = 1.0f;
-    public float danceSmoothSpeed = 10f;
-
-    private bool isEasterEggActive = false;
-    private bool isSequenceRunning = false;
-    private Coroutine sequenceRoutine;
-
-    private SavedEnvironmentState savedEnv;
-    private bool hasSavedEnv = false;
-
-    private readonly List<SavedLightState> savedSceneLights = new List<SavedLightState>();
-    private readonly List<SavedLightState> savedSpecialLights = new List<SavedLightState>();
-    private readonly Dictionary<Transform, Quaternion> initialJointLocalRotations = new Dictionary<Transform, Quaternion>();
-    private readonly Dictionary<Light, Transform> originalLightParents = new Dictionary<Light, Transform>();
-    private readonly float[] spectrumBuffer = new float[128];
-    private float currentAudioEnergy = 0f;
-    private int colorIndex = 0;
-    private float colorTimer = 0f;
-
-    void Awake()
+    void Start()
     {
-        if (raycastCamera == null) raycastCamera = Camera.main;
+        initialButtonPos = transform.localPosition;
+        if (playerReference == null && Camera.main != null)
+            playerReference = Camera.main.transform;
 
-        CacheEnvironmentState();
-        CacheSpecialLights();
-        CacheSceneLights();
-        CacheRobotJoints();
-        CacheLightParents();
+        SetupAudio();
+        SaveRoomInitialState();
+        BuildProceduralTree();
 
-        // In navigazione normale le luci natalizie/reattive e l'albero restano disattivati
-        SetSpecialLightsActive(false);
-
-        if (hiddenPropRoot != null)
-        {
-            hiddenPropRoot.SetActive(false);
-        }
+        // Stato normale iniziale: albero nascosto e tutte le luci natalizie spente
+        treeRoot.SetActive(false);
+        SetRoomPulseLightsState(false);
     }
 
     void Update()
     {
-        if (allowMouseClickOnCollider && Input.GetMouseButtonDown(0))
+        if (!isChristmasActive || isTransitioning) return;
+
+        AnalyzeAudioSpectrum();
+        AnimateLightsToMusic();
+    }
+
+    void SetupAudio()
+    {
+        audioSource = GetComponent<AudioSource>();
+        audioSource.clip = christmasMusic;
+        audioSource.volume = volume;
+        audioSource.loop = true;
+        audioSource.playOnAwake = false;
+    }
+
+    void SaveRoomInitialState()
+    {
+        originalAmbientIntensity = RenderSettings.ambientIntensity;
+        originalReflectionIntensity = RenderSettings.reflectionIntensity;
+
+        if (roomLightsToTurnOff != null && roomLightsToTurnOff.Length > 0)
         {
-            if (EventSystem.current == null || !EventSystem.current.IsPointerOverGameObject())
+            originalOffLightIntensities = new float[roomLightsToTurnOff.Length];
+            for (int i = 0; i < roomLightsToTurnOff.Length; i++)
             {
-                TryHandleMouseRayClick();
+                if (roomLightsToTurnOff[i] != null)
+                    originalOffLightIntensities[i] = roomLightsToTurnOff[i].intensity;
             }
         }
 
-        if (!isEasterEggActive) return;
-
-        currentAudioEnergy = ComputeMusicEnergy();
-        UpdateReactiveLights(currentAudioEnergy);
-        UpdateRobotDance(currentAudioEnergy);
-    }
-
-    public void OnPointerClick(PointerEventData eventData)
-    {
-        ToggleEasterEgg();
-    }
-
-    public void ToggleEasterEgg()
-    {
-        if (isSequenceRunning) return;
-
-        if (!isEasterEggActive)
+        if (roomLightsToPulse != null && roomLightsToPulse.Length > 0)
         {
-            sequenceRoutine = StartCoroutine(ActivateSequenceRoutine());
+            originalPulseLightColors = new Color[roomLightsToPulse.Length];
+            for (int i = 0; i < roomLightsToPulse.Length; i++)
+            {
+                if (roomLightsToPulse[i] != null)
+                    originalPulseLightColors[i] = roomLightsToPulse[i].color;
+            }
+        }
+    }
+
+    // Controlla se l'utente o il controller sono entro la distanza consentita
+    bool IsWithinInteractionDistance(Transform interactorTransform = null)
+    {
+        Transform targetToCheck = interactorTransform != null ? interactorTransform : playerReference;
+        if (targetToCheck == null) return true; // Se non trova riferimenti, permette il click
+
+        float distance = Vector3.Distance(transform.position, targetToCheck.position);
+        return distance <= maxInteractionDistance;
+    }
+
+    /// <summary>
+    /// Chiamato dall'evento Select Entered di XR Simple Interactable (passando opzionalmente SelectEnterEventArgs)
+    /// </summary>
+    public void ToggleOverride()
+    {
+        if (!IsWithinInteractionDistance()) return;
+        ExecuteToggle();
+    }
+
+    // Overload dedicato per XR Interaction Toolkit: verifica la distanza esatta del controller che ha cliccato
+    public void ToggleOverrideFromXR(SelectEnterEventArgs args)
+    {
+        Transform controllerTransform = args.interactorObject != null ? args.interactorObject.transform : null;
+        if (!IsWithinInteractionDistance(controllerTransform)) return;
+        ExecuteToggle();
+    }
+
+    void ExecuteToggle()
+    {
+        if (isTransitioning) return;
+        if (Time.time - lastTriggerTime < vrCooldown) return;
+        lastTriggerTime = Time.time;
+
+        isChristmasActive = !isChristmasActive;
+        transform.localPosition = isChristmasActive ? initialButtonPos + pressedOffset : initialButtonPos;
+
+        if (isChristmasActive)
+        {
+            StartCoroutine(ActivateChristmasSequence());
         }
         else
         {
-            DeactivateEasterEgg();
+            DeactivateChristmasMode();
         }
     }
 
-    private void TryHandleMouseRayClick()
+    IEnumerator ActivateChristmasSequence()
     {
-        Camera cam = raycastCamera != null ? raycastCamera : Camera.main;
-        if (cam == null) return;
+        isTransitioning = true;
 
-        Ray ray = cam.ScreenPointToRay(Input.mousePosition);
-        if (Physics.Raycast(ray, out RaycastHit hit, maxClickDistance, ~0, QueryTriggerInteraction.Ignore))
+        // 1. Blackout totale
+        RenderSettings.ambientIntensity = 0f;
+        RenderSettings.reflectionIntensity = 0f;
+        SetRoomOffLights(false, 0f);
+        SetRoomPulseLightsState(false);
+        treeRoot.SetActive(false);
+
+        if (blackoutDuration > 0f)
         {
-            if (hit.transform == transform || hit.transform.IsChildOf(transform))
+            yield return new WaitForSeconds(blackoutDuration);
+        }
+
+        // 2. Riaccensione natalizia
+        RenderSettings.ambientIntensity = christmasAmbientIntensity;
+        RenderSettings.reflectionIntensity = christmasAmbientIntensity;
+        SetRoomOffLights(false, dimmedRoomIntensity);
+        SetRoomPulseLightsState(true);
+        treeRoot.SetActive(true);
+
+        if (christmasMusic != null)
+            audioSource.Play();
+
+        isTransitioning = false;
+    }
+
+    void DeactivateChristmasMode()
+    {
+        StopAllCoroutines();
+        isTransitioning = false;
+
+        // Ripristina la stanza normale e rispegne completamente le luci natalizie
+        RenderSettings.ambientIntensity = originalAmbientIntensity;
+        RenderSettings.reflectionIntensity = originalReflectionIntensity;
+        SetRoomOffLights(true, 0f);
+        SetRoomPulseLightsState(false);
+
+        treeRoot.SetActive(false);
+        audioSource.Stop();
+    }
+
+    void OnTriggerEnter(Collider other)
+    {
+        if (other.CompareTag("Player") || other.name.Contains("Controller") || other.name.Contains("Hand"))
+        {
+            if (IsWithinInteractionDistance(other.transform))
+                ExecuteToggle();
+        }
+    }
+
+    void OnMouseDown()
+    {
+        if (IsWithinInteractionDistance())
+            ExecuteToggle();
+    }
+
+    void SetRoomOffLights(bool turnOn, float offIntensity)
+    {
+        if (roomLightsToTurnOff == null) return;
+        for (int i = 0; i < roomLightsToTurnOff.Length; i++)
+        {
+            if (roomLightsToTurnOff[i] != null)
+                roomLightsToTurnOff[i].intensity = turnOn ? originalOffLightIntensities[i] : offIntensity;
+        }
+    }
+
+    void SetRoomPulseLightsState(bool enabledState)
+    {
+        if (roomLightsToPulse == null) return;
+        for (int i = 0; i < roomLightsToPulse.Length; i++)
+        {
+            if (roomLightsToPulse[i] != null)
             {
-                ToggleEasterEgg();
-            }
-        }
-    }
-
-    private IEnumerator ActivateSequenceRoutine()
-    {
-        isSequenceRunning = true;
-
-        CacheEnvironmentState();
-        CacheSpecialLights();
-        CacheSceneLights();
-
-        ApplyBlackoutEnvironment();
-        SetSceneLightsEnabled(false);
-        SetSpecialLightsActive(false);
-
-        yield return new WaitForSeconds(blackoutDelaySeconds);
-
-        Vector3 targetPos = CalcolaPosizioneDaMuri();
-
-        if (hiddenPropRoot != null)
-        {
-            hiddenPropRoot.transform.position = targetPos;
-            hiddenPropRoot.SetActive(true);
-        }
-        else if (buildProceduralTreeIfRootEmpty)
-        {
-            hiddenPropRoot = BuildDisguisedTreeRig(targetPos);
-        }
-
-        CollegaLuciSullAlbero(hiddenPropRoot != null ? hiddenPropRoot.transform : transform);
-        EnsureReactiveLightsRegistered();
-        SetSpecialLightsActive(true);
-
-        if (musicSource != null)
-        {
-            musicSource.Stop();
-            musicSource.Play();
-        }
-
-        isEasterEggActive = true;
-        isSequenceRunning = false;
-    }
-
-    public void DeactivateEasterEgg()
-    {
-        if (sequenceRoutine != null)
-        {
-            StopCoroutine(sequenceRoutine);
-            sequenceRoutine = null;
-        }
-
-        isSequenceRunning = false;
-        isEasterEggActive = false;
-
-        if (musicSource != null && musicSource.isPlaying)
-        {
-            musicSource.Stop();
-        }
-
-        RestoreLightParents();
-        RestoreSpecialLightsVisuals();
-        SetSpecialLightsActive(false);
-
-        if (hiddenPropRoot != null)
-        {
-            hiddenPropRoot.SetActive(false);
-        }
-
-        RestoreSceneLights();
-        RestoreEnvironmentState();
-        RestoreRobotJoints();
-    }
-
-    private void CacheEnvironmentState()
-    {
-        savedEnv = new SavedEnvironmentState
-        {
-            ambientMode = RenderSettings.ambientMode,
-            ambientIntensity = RenderSettings.ambientIntensity,
-            ambientSkyColor = RenderSettings.ambientSkyColor,
-            ambientEquatorColor = RenderSettings.ambientEquatorColor,
-            ambientGroundColor = RenderSettings.ambientGroundColor,
-            reflectionIntensity = RenderSettings.reflectionIntensity
-        };
-        hasSavedEnv = true;
-    }
-
-    private void ApplyBlackoutEnvironment()
-    {
-        RenderSettings.ambientMode = AmbientMode.Flat;
-        RenderSettings.ambientSkyColor = Color.black;
-        RenderSettings.ambientEquatorColor = Color.black;
-        RenderSettings.ambientGroundColor = Color.black;
-        RenderSettings.ambientIntensity = blackoutAmbientIntensity;
-        RenderSettings.reflectionIntensity = blackoutReflectionIntensity;
-    }
-
-    private void RestoreEnvironmentState()
-    {
-        if (!hasSavedEnv) return;
-
-        RenderSettings.ambientMode = savedEnv.ambientMode;
-        RenderSettings.ambientSkyColor = savedEnv.ambientSkyColor;
-        RenderSettings.ambientEquatorColor = savedEnv.ambientEquatorColor;
-        RenderSettings.ambientGroundColor = savedEnv.ambientGroundColor;
-        RenderSettings.ambientIntensity = savedEnv.ambientIntensity;
-        RenderSettings.reflectionIntensity = savedEnv.reflectionIntensity;
-    }
-
-    private Vector3 CalcolaPosizioneDaMuri()
-    {
-        Vector3 pos = transform.position + transform.forward * 1.5f;
-
-        if (muroRiferimentoX != null && muroRiferimentoY != null)
-        {
-            Vector3 dirX = GetHorizontalNormal(muroRiferimentoX) * (invertiDirezioneX ? -1f : 1f);
-            Vector3 dirY = GetHorizontalNormal(muroRiferimentoY) * (invertiDirezioneY ? -1f : 1f);
-
-            if (Mathf.Abs(Vector3.Dot(dirX, dirY)) > 0.92f)
-            {
-                dirY = new Vector3(-dirX.z, 0f, dirX.x).normalized;
-            }
-
-            Vector3 pX = muroRiferimentoX.position + dirX * distanzaDaMuroX;
-            Vector3 pY = muroRiferimentoY.position + dirY * distanzaDaMuroY;
-
-            float ax = pX.x, az = pX.z;
-            float bx = dirY.x, bz = dirY.z;
-            float cx = pY.x, cz = pY.z;
-            float dx = dirX.x, dz = dirX.z;
-
-            float det = bx * (-dz) - bz * (-dx);
-            float rhsX = cx - ax;
-            float rhsZ = cz - az;
-
-            if (Mathf.Abs(det) > 0.0001f)
-            {
-                float s = (rhsX * (-dz) - rhsZ * (-dx)) / det;
-                pos = new Vector3(ax + s * bx, quotaYAlbero, az + s * bz);
-            }
-            else
-            {
-                pos = new Vector3((pX.x + pY.x) * 0.5f, quotaYAlbero, (pX.z + pY.z) * 0.5f);
-            }
-        }
-        else if (muroRiferimentoX != null)
-        {
-            Vector3 dirX = GetHorizontalNormal(muroRiferimentoX) * (invertiDirezioneX ? -1f : 1f);
-            Vector3 pX = muroRiferimentoX.position + dirX * distanzaDaMuroX;
-            pos = new Vector3(pX.x, quotaYAlbero, pX.z);
-        }
-        else if (muroRiferimentoY != null)
-        {
-            Vector3 dirY = GetHorizontalNormal(muroRiferimentoY) * (invertiDirezioneY ? -1f : 1f);
-            Vector3 pY = muroRiferimentoY.position + dirY * distanzaDaMuroY;
-            pos = new Vector3(pY.x, quotaYAlbero, pY.z);
-        }
-        else
-        {
-            pos.y = quotaYAlbero;
-        }
-
-        return pos;
-    }
-
-    private Vector3 GetHorizontalNormal(Transform wall)
-    {
-        Vector3 n = wall.forward;
-        n.y = 0f;
-        if (n.sqrMagnitude < 0.0001f)
-        {
-            n = wall.up;
-            n.y = 0f;
-        }
-        if (n.sqrMagnitude < 0.0001f)
-        {
-            n = Vector3.forward;
-        }
-        return n.normalized;
-    }
-
-    private void CacheLightParents()
-    {
-        originalLightParents.Clear();
-        foreach (Light l in luciSullAlbero)
-        {
-            if (l != null && !originalLightParents.ContainsKey(l))
-            {
-                originalLightParents.Add(l, l.transform.parent);
-            }
-        }
-    }
-
-    private void CollegaLuciSullAlbero(Transform treeRoot)
-    {
-        if (treeRoot == null) return;
-
-        float gScale = Mathf.Max(0.1f, scalaGeneraleAlbero);
-        float hMult = Mathf.Max(0.1f, moltiplicatoreAltezzaAlbero) * gScale;
-        float wMult = Mathf.Max(0.1f, moltiplicatoreLarghezzaAlbero) * gScale;
-        int tiers = Mathf.Max(2, numeroPianiAlbero);
-        float totalHeight = (0.55f + (tiers - 1) * 0.35f + 0.55f) * hMult;
-
-        int maxLights = Mathf.Min(3, luciSullAlbero.Count);
-        float[] frazioniAltezza = new float[] { 0.32f, 0.58f, 0.82f };
-        float[] frazioniRaggio = new float[] { 0.34f, 0.22f, 0.12f };
-
-        for (int i = 0; i < maxLights; i++)
-        {
-            Light l = luciSullAlbero[i];
-            if (l == null) continue;
-
-            if (!originalLightParents.ContainsKey(l))
-            {
-                originalLightParents.Add(l, l.transform.parent);
-            }
-
-            float angolo = i * (Mathf.PI * 2f / 3f);
-            float raggio = frazioniRaggio[i] * wMult;
-            Vector3 offsetLocale = new Vector3(
-                Mathf.Cos(angolo) * raggio,
-                frazioniAltezza[i] * totalHeight,
-                Mathf.Sin(angolo) * raggio
-            );
-
-            l.transform.SetParent(treeRoot, false);
-            l.transform.localPosition = offsetLocale;
-            l.transform.localRotation = Quaternion.identity;
-        }
-    }
-
-    private void RestoreLightParents()
-    {
-        foreach (var kvp in originalLightParents)
-        {
-            if (kvp.Key != null)
-            {
-                kvp.Key.transform.SetParent(kvp.Value, true);
-            }
-        }
-    }
-
-    private void EnsureReactiveLightsRegistered()
-    {
-        foreach (Light l in luciSullAlbero)
-        {
-            if (l != null && !reactiveLights.Contains(l))
-            {
-                reactiveLights.Add(l);
-            }
-        }
-
-        if (hiddenPropRoot != null)
-        {
-            Light[] childLights = hiddenPropRoot.GetComponentsInChildren<Light>(true);
-            foreach (Light l in childLights)
-            {
-                if (l != null && !reactiveLights.Contains(l))
+                roomLightsToPulse[i].enabled = enabledState;
+                if (!enabledState)
                 {
-                    reactiveLights.Add(l);
+                    roomLightsToPulse[i].intensity = 0f;
+                    roomLightsToPulse[i].color = originalPulseLightColors[i];
                 }
             }
         }
     }
 
-    private bool IsSpecialLight(Light l)
+    void AnalyzeAudioSpectrum()
     {
-        return (reactiveLights != null && reactiveLights.Contains(l)) ||
-               (luciSullAlbero != null && luciSullAlbero.Contains(l));
+        if (!audioSource.isPlaying) return;
+
+        audioSource.GetSpectrumData(spectrumData, 0, FFTWindow.BlackmanHarris);
+
+        float bassEnergy = 0f;
+        for (int i = 0; i < 6; i++)
+            bassEnergy += spectrumData[i];
+
+        float targetIntensity = Mathf.Clamp01(bassEnergy * beatSensitivity);
+
+        if (targetIntensity > 0.65f && currentBeatIntensity <= 0.65f && (Time.time - lastBeatPeakTime > 0.25f))
+        {
+            colorStepIndex = (colorStepIndex + 1) % partyPalette.Length;
+            lastBeatPeakTime = Time.time;
+        }
+
+        currentBeatIntensity = Mathf.Lerp(currentBeatIntensity, targetIntensity, Time.deltaTime * 15f);
     }
 
-    private void CacheSpecialLights()
+    void AnimateLightsToMusic()
     {
-        savedSpecialLights.Clear();
-        HashSet<Light> seen = new HashSet<Light>();
-
-        if (reactiveLights != null)
+        for (int i = 0; i < lightRenderers.Count; i++)
         {
-            foreach (Light l in reactiveLights)
+            float shimmer = (i % 2 == 0) ? currentBeatIntensity : (1f - currentBeatIntensity * 0.4f) * currentBeatIntensity;
+            float emissionStrength = Mathf.Lerp(0.4f, 2.2f, shimmer);
+            lightRenderers[i].material.SetColor("_EmissionColor", lightColors[i] * emissionStrength);
+        }
+
+        for (int i = 0; i < treePointLights.Count; i++)
+        {
+            treePointLights[i].range = treeLightRange;
+            treePointLights[i].intensity = Mathf.Lerp(treeLightMaxIntensity * 0.2f, treeLightMaxIntensity, currentBeatIntensity);
+        }
+
+        if (roomLightsToPulse != null)
+        {
+            for (int i = 0; i < roomLightsToPulse.Length; i++)
             {
-                if (l != null && seen.Add(l))
+                if (roomLightsToPulse[i] != null && roomLightsToPulse[i].enabled)
                 {
-                    savedSpecialLights.Add(new SavedLightState
+                    roomLightsToPulse[i].intensity = Mathf.Lerp(pulseMinIntensity, pulseMaxIntensity, currentBeatIntensity);
+
+                    if (colorCycleRoomLights)
                     {
-                        light = l,
-                        wasLightEnabled = l.enabled,
-                        originalIntensity = l.intensity,
-                        originalColor = l.color
-                    });
-                }
-            }
-        }
-
-        if (luciSullAlbero != null)
-        {
-            foreach (Light l in luciSullAlbero)
-            {
-                if (l != null && seen.Add(l))
-                {
-                    savedSpecialLights.Add(new SavedLightState
-                    {
-                        light = l,
-                        wasLightEnabled = l.enabled,
-                        originalIntensity = l.intensity,
-                        originalColor = l.color
-                    });
+                        Color targetColor = partyPalette[(colorStepIndex + i) % partyPalette.Length];
+                        roomLightsToPulse[i].color = Color.Lerp(roomLightsToPulse[i].color, targetColor, Time.deltaTime * 10f);
+                    }
                 }
             }
         }
     }
 
-    private void SetSpecialLightsActive(bool active)
+    void BuildProceduralTree()
     {
-        HashSet<GameObject> toggledObjects = new HashSet<GameObject>();
+        Transform spawnParent = treeSpawnPoint != null ? treeSpawnPoint : this.transform;
 
-        foreach (var entry in savedSpecialLights)
+        treeRoot = new GameObject("ProceduralChristmasTree");
+        treeRoot.transform.SetParent(spawnParent);
+        treeRoot.transform.localPosition = Vector3.zero;
+        treeRoot.transform.localRotation = Quaternion.identity;
+
+        string litShader = useURP ? "Universal Render Pipeline/Lit" : "Standard";
+
+        // 1. Tronco
+        GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
+        trunk.name = "Trunk";
+        trunk.transform.SetParent(treeRoot.transform);
+        float trunkHeight = treeHeight * 0.16f;
+        trunk.transform.localPosition = new Vector3(0, trunkHeight / 2f, 0);
+        trunk.transform.localScale = new Vector3(treeHeight * 0.1f, trunkHeight / 2f, treeHeight * 0.1f);
+        Destroy(trunk.GetComponent<Collider>());
+
+        Material trunkMat = new Material(Shader.Find(litShader));
+        trunkMat.color = new Color(0.25f, 0.14f, 0.06f);
+        trunkMat.SetFloat("_Smoothness", 0.1f);
+        trunk.GetComponent<Renderer>().material = trunkMat;
+
+        // 2. Chioma conica a 5 balze sovrapposte
+        int tiers = 5;
+        Material foliageMat = new Material(Shader.Find(litShader));
+        foliageMat.color = new Color(0.05f, 0.28f, 0.1f);
+        foliageMat.SetFloat("_Smoothness", 0.15f);
+
+        float foliageStartY = trunkHeight * 0.85f;
+        float foliageTotalHeight = treeHeight - foliageStartY;
+        float baseMaxRadius = treeHeight * 0.36f;
+
+        for (int i = 0; i < tiers; i++)
         {
-            if (entry.light == null) continue;
-            entry.light.enabled = active;
-            if (toggledObjects.Add(entry.light.gameObject))
+            float t = (float)i / tiers;
+            float tierBottomY = foliageStartY + (foliageTotalHeight * t * 0.85f);
+            float tierHeight = (foliageTotalHeight / tiers) * 1.45f;
+            float bottomRadius = Mathf.Lerp(baseMaxRadius, treeHeight * 0.08f, t);
+            float topRadius = (i == tiers - 1) ? 0.005f : bottomRadius * 0.22f;
+
+            GameObject coneTier = new GameObject($"FoliageCone_{i}");
+            coneTier.transform.SetParent(treeRoot.transform);
+            coneTier.transform.localPosition = new Vector3(0, tierBottomY, 0);
+
+            MeshFilter mf = coneTier.AddComponent<MeshFilter>();
+            MeshRenderer mr = coneTier.AddComponent<MeshRenderer>();
+            mf.mesh = CreateConeMesh(bottomRadius, topRadius, tierHeight, 24);
+            mr.material = foliageMat;
+        }
+
+        // 3. Puntale luminoso
+        GameObject star = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+        star.name = "StarTopper";
+        star.transform.SetParent(treeRoot.transform);
+        star.transform.localPosition = new Vector3(0, treeHeight + 0.04f, 0);
+        star.transform.localScale = Vector3.one * (treeHeight * 0.075f);
+        Destroy(star.GetComponent<Collider>());
+
+        Material starMat = new Material(Shader.Find(litShader));
+        starMat.color = new Color(1f, 0.9f, 0.2f);
+        starMat.EnableKeyword("_EMISSION");
+        starMat.SetColor("_EmissionColor", new Color(1f, 0.85f, 0.1f) * 2.0f);
+        star.GetComponent<Renderer>().material = starMat;
+
+        // 4. Spirale di lucine colorate sull'albero
+        Color[] palette = { Color.red, Color.yellow, Color.cyan, Color.green, new Color(1f, 0.45f, 0f) };
+
+        for (int i = 0; i < lightBulbsCount; i++)
+        {
+            float t = (float)i / lightBulbsCount;
+            float angle = t * Mathf.PI * 12f;
+            float y = Mathf.Lerp(foliageStartY + 0.05f, treeHeight - 0.08f, t);
+
+            float heightRatio = (y - foliageStartY) / foliageTotalHeight;
+            float coneRadiusAtY = Mathf.Lerp(baseMaxRadius * 0.95f, 0.03f, heightRatio);
+
+            Vector3 bulbPos = new Vector3(Mathf.Cos(angle) * coneRadiusAtY, y, Mathf.Sin(angle) * coneRadiusAtY);
+
+            GameObject bulb = GameObject.CreatePrimitive(PrimitiveType.Sphere);
+            bulb.name = $"LightBulb_{i}";
+            bulb.transform.SetParent(treeRoot.transform);
+            bulb.transform.localPosition = bulbPos;
+            bulb.transform.localScale = Vector3.one * (treeHeight * 0.022f);
+            Destroy(bulb.GetComponent<Collider>());
+
+            Color chosenColor = palette[i % palette.Length];
+            Material bulbMat = new Material(Shader.Find(litShader));
+            bulbMat.color = chosenColor;
+            bulbMat.EnableKeyword("_EMISSION");
+            bulbMat.SetColor("_EmissionColor", chosenColor * 1.8f);
+
+            Renderer rend = bulb.GetComponent<Renderer>();
+            rend.material = bulbMat;
+            lightRenderers.Add(rend);
+            lightColors.Add(chosenColor);
+
+            if (i % 10 == 0)
             {
-                entry.light.gameObject.SetActive(active);
+                Light ptLight = bulb.AddComponent<Light>();
+                ptLight.type = LightType.Point;
+                ptLight.color = chosenColor;
+                ptLight.range = treeLightRange;
+                ptLight.intensity = treeLightMaxIntensity;
+                treePointLights.Add(ptLight);
             }
         }
 
-        if (reactiveLights != null)
-        {
-            foreach (Light l in reactiveLights)
-            {
-                if (l == null) continue;
-                l.enabled = active;
-                if (toggledObjects.Add(l.gameObject))
-                {
-                    l.gameObject.SetActive(active);
-                }
-            }
-        }
-
-        if (luciSullAlbero != null)
-        {
-            foreach (Light l in luciSullAlbero)
-            {
-                if (l == null) continue;
-                l.enabled = active;
-                if (toggledObjects.Add(l.gameObject))
-                {
-                    l.gameObject.SetActive(active);
-                }
-            }
-        }
+        // 5. Pacchi regalo
+        if (generateGifts)
+            BuildGiftBoxes();
     }
 
-    private void RestoreSpecialLightsVisuals()
-    {
-        foreach (var entry in savedSpecialLights)
-        {
-            if (entry.light != null)
-            {
-                entry.light.intensity = entry.originalIntensity;
-                entry.light.color = entry.originalColor;
-            }
-        }
-    }
-
-    private void CacheSceneLights()
-    {
-        savedSceneLights.Clear();
-        Light[] allLights = FindObjectsOfType<Light>(true);
-        foreach (Light l in allLights)
-        {
-            if (l == null) continue;
-            if (IsSpecialLight(l)) continue;
-
-            savedSceneLights.Add(new SavedLightState
-            {
-                light = l,
-                wasLightEnabled = l.enabled,
-                originalIntensity = l.intensity,
-                originalColor = l.color
-            });
-        }
-    }
-
-    private void SetSceneLightsEnabled(bool enabled)
-    {
-        foreach (var entry in savedSceneLights)
-        {
-            if (entry.light != null)
-            {
-                entry.light.enabled = enabled;
-            }
-        }
-    }
-
-    private void RestoreSceneLights()
-    {
-        foreach (var entry in savedSceneLights)
-        {
-            if (entry.light != null)
-            {
-                entry.light.enabled = entry.wasLightEnabled;
-                entry.light.intensity = entry.originalIntensity;
-                entry.light.color = entry.originalColor;
-            }
-        }
-    }
-
-    private void CacheRobotJoints()
-    {
-        initialJointLocalRotations.Clear();
-        foreach (var j in robotJoints)
-        {
-            if (j.joint != null && !initialJointLocalRotations.ContainsKey(j.joint))
-            {
-                initialJointLocalRotations.Add(j.joint, j.joint.localRotation);
-            }
-        }
-    }
-
-    private void RestoreRobotJoints()
-    {
-        foreach (var kvp in initialJointLocalRotations)
-        {
-            if (kvp.Key != null)
-            {
-                kvp.Key.localRotation = kvp.Value;
-            }
-        }
-    }
-
-    private float ComputeMusicEnergy()
-    {
-        if (musicSource == null || !musicSource.isPlaying)
-        {
-            return 0.5f + 0.5f * Mathf.Sin(Time.time * Mathf.PI * 2f * beatFrequencyHz);
-        }
-
-        musicSource.GetSpectrumData(spectrumBuffer, 0, FFTWindow.BlackmanHarris);
-
-        float sum = 0f;
-        int bins = Mathf.Min(24, spectrumBuffer.Length);
-        for (int i = 0; i < bins; i++)
-        {
-            sum += spectrumBuffer[i];
-        }
-
-        float raw = Mathf.Clamp01((sum / bins) * beatSensitivity);
-        return Mathf.Lerp(currentAudioEnergy, raw, Time.deltaTime * 18f);
-    }
-
-    private void UpdateReactiveLights(float energy)
-    {
-        if (reactiveLights.Count == 0) return;
-
-        colorTimer += Time.deltaTime * (1.5f + energy * 5f);
-        if (colorTimer >= 1f)
-        {
-            colorTimer = 0f;
-            if (partyColors != null && partyColors.Length > 0)
-            {
-                colorIndex = (colorIndex + 1) % partyColors.Length;
-            }
-        }
-
-        Color targetCol = (partyColors != null && partyColors.Length > 0) ? partyColors[colorIndex] : Color.white;
-
-        for (int i = 0; i < reactiveLights.Count; i++)
-        {
-            Light l = reactiveLights[i];
-            if (l == null) continue;
-
-            float pulse = Mathf.Clamp01(energy * (0.75f + 0.25f * Mathf.Sin(Time.time * 12f + i)));
-            float inst = Mathf.Lerp(minReactiveIntensity, maxReactiveIntensity, pulse);
-
-            l.intensity = Mathf.Lerp(l.intensity, inst, Time.deltaTime * lightSmoothSpeed);
-            l.color = Color.Lerp(l.color, targetCol, Time.deltaTime * lightSmoothSpeed * 0.5f);
-        }
-    }
-
-    private void UpdateRobotDance(float energy)
-    {
-        float punch = Mathf.Pow(Mathf.Clamp01(energy), 0.7f);
-
-        for (int i = 0; i < robotJoints.Count; i++)
-        {
-            JointBeatConfig cfg = robotJoints[i];
-            if (cfg.joint == null) continue;
-            if (!initialJointLocalRotations.TryGetValue(cfg.joint, out Quaternion baseRot)) continue;
-
-            float wave = Mathf.Sin(Time.time * Mathf.PI * 2f * beatFrequencyHz + cfg.phaseOffset);
-            float mod = wave * (0.35f + 0.85f * punch) * danceMasterAmplitude;
-
-            Quaternion offsetRot = Quaternion.Euler(cfg.eulerAmplitude * mod);
-            cfg.joint.localRotation = Quaternion.Slerp(
-                cfg.joint.localRotation,
-                baseRot * offsetRot,
-                Time.deltaTime * danceSmoothSpeed
-            );
-        }
-    }
-
-    private Mesh CreateConeMesh(int segments = 24, float radius = 0.5f, float height = 1.0f)
+    Mesh CreateConeMesh(float bottomRadius, float topRadius, float height, int segments)
     {
         Mesh mesh = new Mesh();
-        mesh.name = "ProceduralCone";
-
-        List<Vector3> vertices = new List<Vector3>();
+        int vertexCount = (segments + 1) * 2 + 1;
+        Vector3[] vertices = new Vector3[vertexCount];
         List<int> triangles = new List<int>();
 
-        Vector3 apex = new Vector3(0f, height, 0f);
-        Vector3 baseCenter = Vector3.zero;
-
-        int apexIndex = 0;
-        vertices.Add(apex);
-
-        int baseStartIndex = 1;
         for (int i = 0; i <= segments; i++)
         {
-            float angle = (i / (float)segments) * Mathf.PI * 2f;
-            vertices.Add(new Vector3(Mathf.Cos(angle) * radius, 0f, Mathf.Sin(angle) * radius));
+            float angle = ((float)i / segments) * Mathf.PI * 2f;
+            float cos = Mathf.Cos(angle);
+            float sin = Mathf.Sin(angle);
+
+            vertices[i] = new Vector3(cos * bottomRadius, 0f, sin * bottomRadius);
+            vertices[i + segments + 1] = new Vector3(cos * topRadius, height, sin * topRadius);
         }
 
-        int centerIndex = vertices.Count;
-        vertices.Add(baseCenter);
+        int bottomCenterIndex = vertexCount - 1;
+        vertices[bottomCenterIndex] = Vector3.zero;
 
         for (int i = 0; i < segments; i++)
         {
-            int a = baseStartIndex + i;
-            int b = baseStartIndex + i + 1;
+            int b0 = i;
+            int b1 = i + 1;
+            int t0 = i + segments + 1;
+            int t1 = i + segments + 2;
 
-            triangles.Add(apexIndex);
-            triangles.Add(b);
-            triangles.Add(a);
+            triangles.Add(b0);
+            triangles.Add(t0);
+            triangles.Add(t1);
 
-            triangles.Add(centerIndex);
-            triangles.Add(a);
-            triangles.Add(b);
+            triangles.Add(b0);
+            triangles.Add(t1);
+            triangles.Add(b1);
+
+            triangles.Add(bottomCenterIndex);
+            triangles.Add(b0);
+            triangles.Add(b1);
         }
 
-        mesh.SetVertices(vertices);
-        mesh.SetTriangles(triangles, 0);
+        mesh.vertices = vertices;
+        mesh.triangles = triangles.ToArray();
         mesh.RecalculateNormals();
-        mesh.RecalculateBounds();
         return mesh;
     }
 
-    private GameObject BuildDisguisedTreeRig(Vector3 position)
+    void BuildGiftBoxes()
     {
-        float gScale = Mathf.Max(0.1f, scalaGeneraleAlbero);
-        float hMult = Mathf.Max(0.1f, moltiplicatoreAltezzaAlbero) * gScale;
-        float wMult = Mathf.Max(0.1f, moltiplicatoreLarghezzaAlbero) * gScale;
-        int tiers = Mathf.Max(2, numeroPianiAlbero);
+        GameObject giftsRoot = new GameObject("ProceduralGifts");
+        giftsRoot.transform.SetParent(treeRoot.transform);
+        giftsRoot.transform.localPosition = Vector3.zero;
+        giftsRoot.transform.localRotation = Quaternion.identity;
 
-        GameObject root = new GameObject("Env_Calibration_Node_99");
-        root.transform.SetPositionAndRotation(position, Quaternion.identity);
+        string litShader = useURP ? "Universal Render Pipeline/Lit" : "Standard";
 
-        float trunkHeight = 0.25f * hMult;
-        GameObject trunk = GameObject.CreatePrimitive(PrimitiveType.Cylinder);
-        trunk.name = "Base_Post_A";
-        trunk.transform.SetParent(root.transform, false);
-        trunk.transform.localScale = new Vector3(0.14f * wMult, trunkHeight, 0.14f * wMult);
-        trunk.transform.localPosition = new Vector3(0f, trunkHeight, 0f);
+        Color[] boxColors = {
+            new Color(0.75f, 0.1f, 0.12f),
+            new Color(0.1f, 0.45f, 0.2f),
+            new Color(0.12f, 0.25f, 0.65f),
+            new Color(0.85f, 0.75f, 0.65f),
+            new Color(0.55f, 0.15f, 0.55f)
+        };
 
-        Material treeMat = new Material(Shader.Find("Universal Render Pipeline/Lit") ?? Shader.Find("Standard"));
-        treeMat.color = new Color(0.08f, 0.42f, 0.18f);
+        Color[] ribbonColors = {
+            new Color(0.95f, 0.8f, 0.2f),
+            Color.white,
+            new Color(0.85f, 0.1f, 0.1f),
+            new Color(0.85f, 0.85f, 0.9f)
+        };
 
-        float stepY = 0.35f * hMult;
-        float coneHeight = 0.55f * hMult;
-        float startY = 0.55f * hMult;
+        float minRadius = treeHeight * 0.12f;
+        float maxRadius = treeHeight * 0.32f;
 
-        for (int tier = 0; tier < tiers; tier++)
+        for (int i = 0; i < giftCount; i++)
         {
-            GameObject coneObj = new GameObject($"Tier_Cap_{tier}");
-            coneObj.transform.SetParent(root.transform, false);
+            float baseAngle = ((float)i / giftCount) * Mathf.PI * 2f;
+            float angle = baseAngle + Random.Range(-0.25f, 0.25f);
+            float dist = Random.Range(minRadius, maxRadius);
 
-            float progress = (tiers > 1) ? (tier / (float)(tiers - 1)) : 0f;
-            float baseWidth = Mathf.Lerp(0.95f, 0.35f, progress) * wMult;
+            float scaleFactor = treeHeight / 2.8f;
+            Vector3 boxSize = new Vector3(
+                Random.Range(0.22f, 0.42f) * scaleFactor,
+                Random.Range(0.16f, 0.34f) * scaleFactor,
+                Random.Range(0.22f, 0.42f) * scaleFactor
+            );
 
-            coneObj.transform.localScale = new Vector3(baseWidth, coneHeight, baseWidth);
-            coneObj.transform.localPosition = new Vector3(0f, startY + tier * stepY, 0f);
+            GameObject giftObj = new GameObject($"GiftBox_{i}");
+            giftObj.transform.SetParent(giftsRoot.transform);
+            giftObj.transform.localPosition = new Vector3(Mathf.Cos(angle) * dist, 0f, Mathf.Sin(angle) * dist);
+            giftObj.transform.localRotation = Quaternion.Euler(0f, Random.Range(0f, 360f), 0f);
 
-            MeshFilter mf = coneObj.AddComponent<MeshFilter>();
-            mf.sharedMesh = CreateConeMesh(24, 0.5f, 1.0f);
+            GameObject box = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            box.name = "Box";
+            box.transform.SetParent(giftObj.transform);
+            box.transform.localPosition = new Vector3(0f, boxSize.y / 2f, 0f);
+            box.transform.localScale = boxSize;
+            Destroy(box.GetComponent<Collider>());
 
-            MeshRenderer mr = coneObj.AddComponent<MeshRenderer>();
-            mr.sharedMaterial = treeMat;
+            Material boxMat = new Material(Shader.Find(litShader));
+            boxMat.color = boxColors[i % boxColors.Length];
+            boxMat.SetFloat("_Smoothness", 0.2f);
+            box.GetComponent<Renderer>().material = boxMat;
+
+            Material ribbonMat = new Material(Shader.Find(litShader));
+            ribbonMat.color = ribbonColors[i % ribbonColors.Length];
+            ribbonMat.SetFloat("_Metallic", 0.5f);
+            ribbonMat.SetFloat("_Smoothness", 0.7f);
+
+            float ribbonWidth = Mathf.Min(boxSize.x, boxSize.z) * 0.16f;
+            float ribbonThickness = 0.008f * scaleFactor;
+
+            GameObject ribbonX = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ribbonX.name = "RibbonX";
+            ribbonX.transform.SetParent(giftObj.transform);
+            ribbonX.transform.localPosition = new Vector3(0f, boxSize.y / 2f, 0f);
+            ribbonX.transform.localScale = new Vector3(boxSize.x + ribbonThickness, boxSize.y + ribbonThickness, ribbonWidth);
+            Destroy(ribbonX.GetComponent<Collider>());
+            ribbonX.GetComponent<Renderer>().material = ribbonMat;
+
+            GameObject ribbonZ = GameObject.CreatePrimitive(PrimitiveType.Cube);
+            ribbonZ.name = "RibbonZ";
+            ribbonZ.transform.SetParent(giftObj.transform);
+            ribbonZ.transform.localPosition = new Vector3(0f, boxSize.y / 2f, 0f);
+            ribbonZ.transform.localScale = new Vector3(ribbonWidth, boxSize.y + ribbonThickness, boxSize.z + ribbonThickness);
+            Destroy(ribbonZ.GetComponent<Collider>());
+            ribbonZ.GetComponent<Renderer>().material = ribbonMat;
+
+            float bowY = boxSize.y + ribbonThickness;
+            for (int b = -1; b <= 1; b += 2)
+            {
+                GameObject loop = GameObject.CreatePrimitive(PrimitiveType.Cube);
+                loop.name = "BowLoop";
+                loop.transform.SetParent(giftObj.transform);
+                loop.transform.localPosition = new Vector3(b * ribbonWidth * 0.6f, bowY + ribbonWidth * 0.35f, 0f);
+                loop.transform.localRotation = Quaternion.Euler(0f, 0f, -b * 28f);
+                loop.transform.localScale = new Vector3(ribbonWidth * 1.4f, ribbonWidth * 0.5f, ribbonWidth * 0.9f);
+                Destroy(loop.GetComponent<Collider>());
+                loop.GetComponent<Renderer>().material = ribbonMat;
+            }
         }
+    }
 
-        return root;
+    // Visualizza nell'Editor un cerchio giallo attorno alla scatola per regolare a occhio la distanza di attivazione
+    void OnDrawGizmosSelected()
+    {
+        Gizmos.color = Color.yellow;
+        Gizmos.DrawWireSphere(transform.position, maxInteractionDistance);
     }
 }
