@@ -55,7 +55,8 @@ public class CapsuleVisionDetector : MonoBehaviour
         "N_PLA"       // 6
     };
 
-    private const int InputSize = 640; // Dimensione fissa del modello (640x640)
+    private const int InputWidth = 1280; // Dimensione fissa del modello (1280x640)
+    private const int InputHeight = 640;
 
     // Risorse Inference Engine
     private Model runtimeModel;
@@ -80,8 +81,8 @@ public class CapsuleVisionDetector : MonoBehaviour
         // 2. Crea il Worker che eseguirà la rete neurale
         worker = new Worker(runtimeModel, backendType);
 
-        // 3. Pre-alloca il tensore di input (Batch=1, Canali=3 RGB, H=640, W=640)
-        inputTensor = new Tensor<float>(new TensorShape(1, 3, InputSize, InputSize));
+        // 3. Pre-alloca il tensore di input (Batch=1, Canali=3 RGB, H=640, W=1280)
+        inputTensor = new Tensor<float>(new TensorShape(1, 3, InputHeight, InputWidth));
 
         Debug.Log("[CapsuleVision] Modello ONNX caricato correttamente. Premi SPAZIO per testare una scansione.");
     }
@@ -262,8 +263,8 @@ public class CapsuleVisionDetector : MonoBehaviour
     {
         // Normalizza in coordinate Viewport di Unity (0..1)
         // Attenzione: in YOLO Y=0 è in ALTO, in Unity Viewport Y=0 è in BASSO -> invertiamo Y!
-        float vx = pixelCenter.x / InputSize;
-        float vy = 1.0f - (pixelCenter.y / InputSize);
+        float vx = pixelCenter.x / InputWidth;
+        float vy = 1.0f - (pixelCenter.y / InputHeight);
 
         Ray ray = visionCamera.ViewportPointToRay(new Vector3(vx, vy, 0f));
 

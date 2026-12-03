@@ -1,8 +1,16 @@
 using System.Collections;
+using System.Collections.Generic;
 using UnityEngine;
 
 public class RobotProgram : MonoBehaviour
 {
+    [System.Serializable]
+    public class JointPose
+    {
+        public string poseName = "Place Pose";
+        public float[] anglesDeg = new float[UR5eRobotModel.JointCount];
+    }
+
     [Header("Riferimenti")]
     public RobotMotionController motion;
     [Tooltip("Oggetto che definisce la posa di presa (target) del TCP.")]
@@ -10,10 +18,13 @@ public class RobotProgram : MonoBehaviour
     [Tooltip("Trascina qui le due ganasce che hanno lo script Clamping.")]
     public Clamping[] grippers;
 
-    [Header("Posa di Home (angoli in gradi)")]
+    [Header("Posizioni di Piazzamento / Home (angoli in gradi)")]
     [Tooltip("Meglio partire da una posa con il braccio piegato: la posa tutta stesa è una singolarità.")]
     public bool applyHomeOnStart = false;
-    public float[] homeAnglesDeg = new float[UR5eRobotModel.JointCount];
+    [Min(1)]
+    [Tooltip("Numero di posizioni di piazzamento da eseguire in sequenza ciclica.")]
+    public int numberOfPlacements = 1;
+    public List<JointPose> placementPoses = new List<JointPose>();
 
     [Header("Posa Intermedia (tra Home e Pick, angoli in gradi)")]
     [Tooltip("Attiva il passaggio da questa posa prima di andare sul target di presa.")]
@@ -21,7 +32,42 @@ public class RobotProgram : MonoBehaviour
     public float[] intermediateAnglesDeg = new float[UR5eRobotModel.JointCount];
 
     private bool running;
+    private int currentPlaceIndex = 0;
+
     public bool IsRunning => running;
+    public int CurrentPlaceIndex => currentPlaceIndex;
+
+    // Aggiorna automaticamente il numero di slot nell'Inspector
+    private void OnValidate()
+    {
+        if (numberOfPlacements < 1) numberOfPlacements = 1;
+
+        if (placementPoses == null)
+            placementPoses = new List<JointPose>();
+
+        while (placementPoses.Count < numberOfPlacements)
+        {
+            placementPoses.Add(new JointPose
+            {
+                poseName = $"Place {placementPoses.Count + 1}",
+                anglesDeg = new float[UR5eRobotModel.JointCount]
+            });
+        }
+
+        while (placementPoses.Count > numberOfPlacements)
+        {
+            placementPoses.RemoveAt(placementPoses.Count - 1);
+        }
+
+        // Assicura che ogni elemento abbia sempre esattamente 6 giunti
+        for (int i = 0; i < placementPoses.Count; i++)
+        {
+            if (placementPoses[i].anglesDeg == null || placementPoses[i].anglesDeg.Length != UR5eRobotModel.JointCount)
+            {
+                placementPoses[i].anglesDeg = new float[UR5eRobotModel.JointCount];
+            }
+        }
+    }
 
     private void Awake()
     {
@@ -30,15 +76,15 @@ public class RobotProgram : MonoBehaviour
 
     private void Start()
     {
-        if (applyHomeOnStart && motion != null && motion.robot != null)
-            motion.robot.SetJointAngles(homeAnglesDeg);
+        if (applyHomeOnStart && motion != null && motion.robot != null && placementPoses.Count > 0)
+            motion.robot.SetJointAngles(placementPoses[0].anglesDeg);
     }
 
     // ------------------------------------------------------------------
     // SEQUENZA AUTOMATICA COMPLETA (Collega questo metodo al bottone UI)
     // ------------------------------------------------------------------
 
-    /// <summary>Esegue in sequenza: Intermedia -> MoveJ al target -> Grab -> Home -> Release.</summary>
+    /// <summary>Esegue in sequenza: Intermedia -> MoveJ al target -> Grab -> Place[i] -> Release.</summary>
     public void RunPickAndPlace()
     {
         if (motion == null)
@@ -56,8 +102,19 @@ public class RobotProgram : MonoBehaviour
             Debug.LogWarning("[RobotProgram] Live target non assegnato.", this);
             return;
         }
+        if (placementPoses == null || placementPoses.Count == 0)
+        {
+            Debug.LogWarning("[RobotProgram] Nessuna posizione di piazzamento configurata.", this);
+            return;
+        }
 
         StartCoroutine(PickAndPlaceRoutine());
+    }
+
+    /// <summary>Fa ripartire la sequenza di piazzamento dalla prima posizione (indice 0).</summary>
+    public void ResetPlacementSequence()
+    {
+        currentPlaceIndex = 0;
     }
 
     private IEnumerator PickAndPlaceRoutine()
@@ -102,11 +159,12 @@ public class RobotProgram : MonoBehaviour
 
         yield return new WaitForSeconds(0.2f); // breve pausa di stabilizzazione
 
-        // 4. Ritorno in posizione Home
-        yield return motion.MoveJToAngles(homeAnglesDeg);
+        // 4. Movimento verso la posizione di piazzamento corrente (angoli dei giunti)
+        float[] targetPlaceAngles = placementPoses[currentPlaceIndex].anglesDeg;
+        yield return motion.MoveJToAngles(targetPlaceAngles);
         if (!motion.LastMoveSucceeded)
         {
-            Debug.LogWarning("[RobotProgram] Sequenza interrotta durante il ritorno a Home.");
+            Debug.LogWarning($"[RobotProgram] Sequenza interrotta durante il movimento verso la posa di piazzamento {currentPlaceIndex}.");
             running = false;
             yield break;
         }
@@ -125,6 +183,9 @@ public class RobotProgram : MonoBehaviour
                 yield return null;
             }
         }
+
+        // Passa alla posizione successiva; se era l'ultima, ricomincia dalla prima (0)
+        currentPlaceIndex = (currentPlaceIndex + 1) % placementPoses.Count;
 
         running = false;
     }
