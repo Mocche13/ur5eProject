@@ -16349,6 +16349,10 @@ MonoBehaviour:
   m_Script: {fileID: 11500000, guid: c3699cf5c62d26545882f5aec82e7724, type: 3}
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::RadialCapsuleCarousel
+  leftControllerAnchor: {fileID: 1570912216}
+  heightAboveController: 0.12
+  radius: 0.16
+  miniCapsuleScale: 0.35
   capsules:
   - {fileID: 11400000, guid: ef3c4e6f3ee617948b7536d4ea8cb939, type: 2}
   - {fileID: 11400000, guid: 8558c0102264dbd48b21ec72c4d5cc1f, type: 2}
@@ -16357,14 +16361,18 @@ MonoBehaviour:
   - {fileID: 11400000, guid: 510260a614531c8458bdcc38d6d14a24, type: 2}
   - {fileID: 11400000, guid: e0080b93ad8019c42afbafbe706483d0, type: 2}
   - {fileID: 11400000, guid: 33bf33d607c75ea4d8154a788ef1dfa7, type: 2}
-  radius: 1
-  heightOffset: 1.2
   arcAngle: 360
   ringSmoothSpeed: 8
   continuousOrbitSpeed: 18
   selfSpinSpeed: 30
   selectedScaleMultiplier: 1.35
+  unselectedScaleMultiplier: 0.75
+  wheelAudioSource: {fileID: 0}
+  wheelTickClip: {fileID: 0}
+  degreesPerTick: 25
+  tickVolume: 0.35
   catalogUI: {fileID: 1304538868}
+  peetaDirector: {fileID: 1411305898}
 --- !u!4 &1277550333
 Transform:
   m_ObjectHideFlags: 0
@@ -16819,10 +16827,14 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: Assembly-CSharp::CapsuleCatalogUI
   carousel: {fileID: 1277550332}
+  peetaDirector: {fileID: 1411305898}
   visionBatchManager: {fileID: 1236221397}
   batchPickAndPlace: {fileID: 1627846220}
   graspOrientationReference: {fileID: 0}
   robotStartDelay: 10
+  uiAudioSource: {fileID: 0}
+  selectClickClip: {fileID: 0}
+  clickVolume: 0.25
   detailsPanel: {fileID: 1040387302}
   nameText: {fileID: 740295553}
   originalManufacturerText: {fileID: 302292897}
@@ -16830,10 +16842,11 @@ MonoBehaviour:
   materialText: {fileID: 1140287729}
   machinesText: {fileID: 1664853030}
   productTypeText: {fileID: 1971398775}
-  distanceBehindCapsule: 0.14
+  distanceInFrontOfUser: 1.15
   horizontalOffset: -0.38
   verticalOffset: 0
   quantityDisplayText: {fileID: 468671754}
+  maxDigits: 3
 --- !u!114 &1304538869
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -19615,6 +19628,11 @@ MeshCollider:
 --- !u!1 &1570912211 stripped
 GameObject:
   m_CorrespondingSourceObject: {fileID: 202364687, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
+  m_PrefabInstance: {fileID: 941894751}
+  m_PrefabAsset: {fileID: 0}
+--- !u!4 &1570912216 stripped
+Transform:
+  m_CorrespondingSourceObject: {fileID: 202364688, guid: f6336ac4ac8b4d34bc5072418cdc62a0, type: 3}
   m_PrefabInstance: {fileID: 941894751}
   m_PrefabAsset: {fileID: 0}
 --- !u!1 &1577850884

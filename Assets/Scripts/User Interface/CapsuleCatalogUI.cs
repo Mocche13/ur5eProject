@@ -4,8 +4,9 @@ using TMPro;
 
 public class CapsuleCatalogUI : MonoBehaviour
 {
-    [Header("Riferimenti Carosello")]
+    [Header("Riferimenti Carosello & PEETA")]
     public RadialCapsuleCarousel carousel;
+    public PeetaDirector peetaDirector;
 
     [Header("Riferimenti Visione & Robot")]
     public VisionBatchManager visionBatchManager;
@@ -14,8 +15,13 @@ public class CapsuleCatalogUI : MonoBehaviour
     public Transform graspOrientationReference;
 
     [Header("Temporizzazione Avvio Robot")]
-    [Tooltip("Secondi di attesa dopo la conferma di PEETA prima che parta il robot")]
     public float robotStartDelay = 2.0f;
+
+    [Header("Audio Click Tastierino")]
+    public AudioSource uiAudioSource;
+    public AudioClip selectClickClip;
+    [Range(0f, 1f)]
+    public float clickVolume = 0.25f;
 
     [Header("Pannello Dettagli")]
     public GameObject detailsPanel;
@@ -26,29 +32,34 @@ public class CapsuleCatalogUI : MonoBehaviour
     public TextMeshProUGUI machinesText;
     public TextMeshProUGUI productTypeText;
 
-    [Header("Posizionamento rispetto alla Capsula")]
-    public float distanceBehindCapsule = 0.15f;
-    [Tooltip("Negativo = pannello a SINISTRA e capsula a DESTRA")]
-    public float horizontalOffset = -0.38f;
-    public float verticalOffset = 0.0f;
+    [Header("Posizionamento di fronte all'Utente")]
+    [Tooltip("Distanza davanti agli occhi dell'utente quando si apre il pannello")]
+    public float distanceInFrontOfUser = 1.15f;
+    [Tooltip("Spostamento laterale rispetto al centro dello sguardo (0.15 = leggermente a destra)")]
+    public float horizontalOffset = 0.15f;
+    [Tooltip("Altezza rispetto agli occhi (-0.10 = leggermente più in basso per comodità)")]
+    public float verticalOffset = -0.10f;
 
-    [Header("Testo Quantità (letto da BatchPickAndPlace)")]
+    [Header("Tastierino Numerico Quantità")]
     public TextMeshProUGUI quantityDisplayText;
+    public int maxDigits = 3;
 
     private CapsuleData currentCapsule;
+    private string currentQuantityString = "";
     private bool isWaitingToStartRobot = false;
 
     void Start()
     {
-        HideDetails();
-    }
-
-    void LateUpdate()
-    {
-        if (detailsPanel != null && detailsPanel.activeSelf)
+        if (uiAudioSource == null)
         {
-            AlignNextToSelectedCapsule();
+            uiAudioSource = GetComponent<AudioSource>();
+            if (uiAudioSource == null) uiAudioSource = gameObject.AddComponent<AudioSource>();
+            uiAudioSource.playOnAwake = false;
         }
+        uiAudioSource.spatialBlend = 0f;
+
+        HideDetails();
+        ResetQuantity();
     }
 
     public void ShowDetails(CapsuleData data)
@@ -63,32 +74,30 @@ public class CapsuleCatalogUI : MonoBehaviour
         if (machinesText != null) machinesText.text = $"Compatible Machines:\n{data.compatibleMachines}";
         if (productTypeText != null) productTypeText.text = $"Product Type: {data.productType}";
 
-        AlignNextToSelectedCapsule();
+        ResetQuantity();
+        PlaceInFrontOfUser();
 
         if (detailsPanel != null) detailsPanel.SetActive(true);
     }
 
-    private void AlignNextToSelectedCapsule()
+    private void PlaceInFrontOfUser()
     {
-        if (carousel == null || Camera.main == null) return;
+        if (Camera.main == null) return;
 
-        Transform selectedSlot = carousel.GetSelectedSlotTransform();
-        if (selectedSlot == null) return;
+        Transform cam = Camera.main.transform;
+        Vector3 flatForward = cam.forward;
+        flatForward.y = 0f;
+        if (flatForward.sqrMagnitude < 0.001f) flatForward = Vector3.forward;
+        flatForward.Normalize();
 
-        Vector3 dirFromCam = selectedSlot.position - Camera.main.transform.position;
-        dirFromCam.y = 0f;
-        if (dirFromCam.sqrMagnitude < 0.001f) dirFromCam = Camera.main.transform.forward;
-        dirFromCam.Normalize();
+        Vector3 flatRight = Vector3.Cross(Vector3.up, flatForward).normalized;
 
-        // Asse destro rispetto allo sguardo dell'utente
-        Vector3 rightDir = Vector3.Cross(Vector3.up, dirFromCam).normalized;
-
-        transform.position = selectedSlot.position
-                           + dirFromCam * distanceBehindCapsule
-                           + rightDir * horizontalOffset
+        transform.position = cam.position
+                           + flatForward * distanceInFrontOfUser
+                           + flatRight * horizontalOffset
                            + Vector3.up * verticalOffset;
 
-        transform.rotation = Quaternion.LookRotation(dirFromCam);
+        transform.rotation = Quaternion.LookRotation(flatForward);
     }
 
     public void HideDetails()
@@ -96,8 +105,71 @@ public class CapsuleCatalogUI : MonoBehaviour
         if (detailsPanel != null) detailsPanel.SetActive(false);
     }
 
-    // --- CHIAMATO DA PEETA QUANDO CONFERMI ---
-    public void StartRobotFromVoice(int qty)
+    public bool IsOpen()
+    {
+        return detailsPanel != null && detailsPanel.activeSelf;
+    }
+
+    // --- BOTTONI TASTIERINO VR ---
+    public void OnKeypadDigitPressed(string digit) => OnDigitPressed(digit);
+    public void OnKeypadDigitPressed(int digit) => OnDigitPressed(digit.ToString());
+    public void OnKeypadDigitPress(string digit) => OnDigitPressed(digit);
+    public void OnKeypadDigitPress(int digit) => OnDigitPressed(digit.ToString());
+    public void OnKeypadClearPressed() => OnClearPressed();
+    public void OnKeypadConfirmPressed() => OnConfirmPressed();
+
+    public void OnBackPressed()
+    {
+        PlayClickSound();
+        if (carousel != null)
+            carousel.ShowAllOrbiting();
+        else
+            HideDetails();
+
+        if (peetaDirector != null)
+            peetaDirector.NotifyBackToCarouselFromController();
+    }
+
+    public void OnDigitPressed(string digit)
+    {
+        PlayClickSound();
+        if (currentQuantityString.Length >= maxDigits) return;
+        if (currentQuantityString == "0") currentQuantityString = "";
+
+        currentQuantityString += digit;
+        UpdateQuantityDisplay();
+    }
+
+    public void OnClearPressed()
+    {
+        PlayClickSound();
+        ResetQuantity();
+    }
+
+    public void OnConfirmPressed()
+    {
+        int qty = GetSelectedQuantity();
+        if (qty <= 0 || currentCapsule == null) return;
+
+        PlayClickSound();
+
+        if (peetaDirector != null)
+        {
+            peetaDirector.NotifyConfirmedFromController(qty);
+        }
+        else
+        {
+            StartRobotFromVoiceOrUI(qty);
+        }
+    }
+
+    public void SetQuantityFromVoice(int qty)
+    {
+        currentQuantityString = qty.ToString();
+        UpdateQuantityDisplay();
+    }
+
+    public void StartRobotFromVoiceOrUI(int qty)
     {
         if (qty <= 0 || currentCapsule == null) return;
 
@@ -114,8 +186,8 @@ public class CapsuleCatalogUI : MonoBehaviour
             return;
         }
 
-        if (quantityDisplayText != null)
-            quantityDisplayText.text = qty.ToString();
+        currentQuantityString = qty.ToString();
+        UpdateQuantityDisplay();
 
         StartCoroutine(DelayedRobotRoutine(currentCapsule));
     }
@@ -146,5 +218,34 @@ public class CapsuleCatalogUI : MonoBehaviour
         batchPickAndPlace.StartBatchPickAndPlace();
 
         isWaitingToStartRobot = false;
+    }
+
+    private void PlayClickSound()
+    {
+        if (uiAudioSource != null && selectClickClip != null)
+        {
+            uiAudioSource.PlayOneShot(selectClickClip, clickVolume);
+        }
+    }
+
+    public int GetSelectedQuantity()
+    {
+        if (int.TryParse(currentQuantityString, out int result))
+            return result;
+        return 0;
+    }
+
+    private void ResetQuantity()
+    {
+        currentQuantityString = "";
+        UpdateQuantityDisplay();
+    }
+
+    private void UpdateQuantityDisplay()
+    {
+        if (quantityDisplayText != null)
+        {
+            quantityDisplayText.text = string.IsNullOrEmpty(currentQuantityString) ? "0" : currentQuantityString;
+        }
     }
 }

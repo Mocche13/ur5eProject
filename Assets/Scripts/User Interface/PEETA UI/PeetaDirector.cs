@@ -12,8 +12,7 @@ public class PeetaDirector : MonoBehaviour
     {
         Idle,
         BrowsingCarousel,
-        InspectingCapsule,
-        AwaitingQuantity,
+        InspectingOrAwaitingQuantity,
         AwaitingConfirmation
     }
 
@@ -43,7 +42,7 @@ public class PeetaDirector : MonoBehaviour
     [Serializable]
     public class CapsuleVoiceEntry
     {
-        public string capsuleId;      // Deve combaciare col capsuleName in CapsuleData!
+        public string capsuleId;
         public string[] keywords;
         public AudioClip showClip;
     }
@@ -56,56 +55,32 @@ public class PeetaDirector : MonoBehaviour
     private string selectedCapsuleId = "";
     private int selectedQuantity = 0;
     private bool isSpeaking = false;
+    private Coroutine currentSpeechCoroutine;
 
     private IEnumerator Start()
     {
-        Debug.Log("[PEETA DEBUG] 1. Avvio PeetaDirector...");
-
         if (Microphone.devices.Length == 0)
         {
-            Debug.LogError("[PEETA DEBUG] NESSUN MICROFONO RILEVATO DA UNITY!");
+            Debug.LogError("[PEETA] Nessun microfono rilevato!");
             yield break;
         }
-        Debug.Log($"[PEETA DEBUG] 2. Microfoni trovati: {string.Join(", ", Microphone.devices)}");
 
         if (!whisperManager.IsLoaded && !whisperManager.IsLoading)
-        {
-            Debug.Log("[PEETA DEBUG] 3. Caricamento modello Whisper...");
             yield return whisperManager.InitModel();
-        }
         else
-        {
             yield return new WaitUntil(() => whisperManager.IsLoaded);
-        }
-
-        Debug.Log("[PEETA DEBUG] 4. Modello Whisper caricato!");
 
         microphoneRecord.OnRecordStop += OnAudioRecorded;
-        microphoneRecord.OnVadChanged += OnVadStatusChanged;
         microphoneRecord.StartRecord();
 
-        Debug.Log("[PEETA DEBUG] 5. Registrazione microfono avviata! Parla ora.");
+        // Parte già in BrowsingCarousel perché la giostra è visibile all'avvio
+        currentState = PeetaState.BrowsingCarousel;
 
         if (welcomeClips != null && welcomeClips.Length > 0)
         {
             AudioClip randomWelcome = welcomeClips[UnityEngine.Random.Range(0, welcomeClips.Length)];
-            StartCoroutine(SpeakClip(randomWelcome));
+            StartSpeech(SpeakClip(randomWelcome));
         }
-    }
-
-    private void Update()
-    {
-        // --- TASTI DI EMERGENZA PER TESTARE SENZA VOCE ---
-        if (Input.GetKeyDown(KeyCode.Alpha1)) ProcessCommand("hey peeta show me all the capsules");
-        if (Input.GetKeyDown(KeyCode.Alpha2)) ProcessCommand("show me nespresso original");
-        if (Input.GetKeyDown(KeyCode.Alpha3)) ProcessCommand("i want this capsule");
-        if (Input.GetKeyDown(KeyCode.Alpha4)) ProcessCommand("five");
-        if (Input.GetKeyDown(KeyCode.Alpha5)) ProcessCommand("yes start the robot process");
-    }
-
-    private void OnVadStatusChanged(bool isSpeechDetected)
-    {
-        Debug.Log($"[PEETA VAD] Voce rilevata dal microfono: {isSpeechDetected}");
     }
 
     private async void OnAudioRecorded(AudioChunk recordedAudio)
@@ -126,7 +101,7 @@ public class PeetaDirector : MonoBehaviour
         string transcript = result.Result.ToLower().Trim();
         transcript = Regex.Replace(transcript, @"[^\w\s-]", "");
 
-        Debug.Log($"[USER TRASCRITTO]: '{transcript}' (Stato attuale: {currentState})");
+        Debug.Log($"[USER]: '{transcript}' (Stato: {currentState})");
 
         if (!string.IsNullOrEmpty(transcript))
         {
@@ -136,23 +111,82 @@ public class PeetaDirector : MonoBehaviour
         microphoneRecord.StartRecord();
     }
 
+    // --- METODI CHIAMATI DAL CONTROLLER VR (Sincronizzano PEETA) ---
+
+    public void NotifyCapsuleSelectedFromController(string capsuleName)
+    {
+        CapsuleVoiceEntry entry = FindEntryByCapsuleName(capsuleName);
+        selectedCapsuleId = capsuleName;
+        currentState = PeetaState.InspectingOrAwaitingQuantity;
+
+        if (entry != null && entry.showClip != null)
+        {
+            StartSpeech(SpeakCapsuleThenAskQty(entry.showClip));
+        }
+        else if (clipAskQuantity != null)
+        {
+            StartSpeech(SpeakClip(clipAskQuantity));
+        }
+    }
+
+    public void NotifyBackToCarouselFromController()
+    {
+        currentState = PeetaState.BrowsingCarousel;
+        if (clipShowAll != null)
+            StartSpeech(SpeakClip(clipShowAll));
+    }
+
+    public void NotifyConfirmedFromController(int qty)
+    {
+        selectedQuantity = qty;
+        StartRobotProcess();
+    }
+
+    private CapsuleVoiceEntry FindEntryByCapsuleName(string capsuleName)
+    {
+        foreach (var cap in capsules)
+        {
+            if (!string.IsNullOrWhiteSpace(cap.capsuleId) &&
+                capsuleName.ToLower().Contains(cap.capsuleId.ToLower()))
+            {
+                return cap;
+            }
+        }
+        return null;
+    }
+
+    // --- COMANDI VOCALI ---
+
     public void ProcessCommand(string text)
     {
         bool calledPeeta = text.Contains("peeta") || text.Contains("peter") || text.Contains("pita") || text.Contains("pizza") || text.Contains("peta");
 
-        // 1. Comando di chiusura / standby
         if (text.Contains("goodbye") || text.Contains("bye") || (calledPeeta && (text.Contains("sleep") || text.Contains("standby") || text.Contains("stop"))))
         {
             GoToStandby();
             return;
         }
 
-        // 2. Controlla subito se l'utente ha nominato una delle 7 capsule specifiche
         CapsuleVoiceEntry matchedCapsule = MatchCapsule(text);
+        int extractedQty = ExtractNumber1To100(text);
 
-        // 3. Comando per mostrare TUTTE le capsule in giostra
-        // Scatta solo se dici "all" oppure chiedi di mostrare le capsule SENZA nominare una capsula specifica
-        if (matchedCapsule == null && (text.Contains("all") || ((calledPeeta || currentState == PeetaState.Idle) && (text.Contains("show") || text.Contains("capsules") || text.Contains("capsule")))))
+        // One-Shot: Capsula + Numero insieme
+        if (matchedCapsule != null && extractedQty >= 1 && extractedQty <= 100 && extractedQty <= numberClips.Length)
+        {
+            SelectCapsuleAndQuantityTogether(matchedCapsule, extractedQty);
+            return;
+        }
+
+        // Selezione o cambio diretto di una capsula
+        if (matchedCapsule != null)
+        {
+            FocusSingleCapsule(matchedCapsule);
+            return;
+        }
+
+        // Ritorno alla giostra
+        if (text.Contains("all") || text.Contains("back") || text.Contains("change capsule") || text.Contains("other capsule") ||
+           ((calledPeeta || currentState == PeetaState.Idle) && (text.Contains("show") || text.Contains("capsules") || text.Contains("capsule"))))
         {
             OpenAllCapsules();
             return;
@@ -161,56 +195,47 @@ public class PeetaDirector : MonoBehaviour
         switch (currentState)
         {
             case PeetaState.Idle:
-                if (matchedCapsule != null)
+                if (calledPeeta && welcomeClips != null && welcomeClips.Length > 0)
                 {
-                    FocusSingleCapsule(matchedCapsule);
-                }
-                else if (calledPeeta && welcomeClips != null && welcomeClips.Length > 0)
-                {
-                    StartCoroutine(SpeakClip(welcomeClips[UnityEngine.Random.Range(0, welcomeClips.Length)]));
+                    StartSpeech(SpeakClip(welcomeClips[UnityEngine.Random.Range(0, welcomeClips.Length)]));
                 }
                 break;
 
-            case PeetaState.BrowsingCarousel:
-                if (matchedCapsule != null)
+            case PeetaState.InspectingOrAwaitingQuantity:
+                if (extractedQty >= 1 && extractedQty <= 100 && extractedQty <= numberClips.Length)
                 {
-                    FocusSingleCapsule(matchedCapsule);
-                }
-                break;
-
-            case PeetaState.InspectingCapsule:
-                if (matchedCapsule != null)
-                {
-                    FocusSingleCapsule(matchedCapsule);
-                    return;
-                }
-
-                if (text.Contains("want") || text.Contains("this") || text.Contains("select") || text.Contains("choose") || text.Contains("take") || text.Contains("ok") || text.Contains("yes"))
-                {
-                    currentState = PeetaState.AwaitingQuantity;
-                    StartCoroutine(SpeakClip(clipAskQuantity));
-                }
-                break;
-
-            case PeetaState.AwaitingQuantity:
-                int qty = ExtractNumber1To100(text);
-                if (qty >= 1 && qty <= 100 && qty <= numberClips.Length)
-                {
-                    selectedQuantity = qty;
+                    selectedQuantity = extractedQty;
                     currentState = PeetaState.AwaitingConfirmation;
-                    StartCoroutine(SpeakConfirmation(qty));
+
+                    // Aggiorna anche il display del tastierino VR con il numero detto a voce!
+                    if (catalogUI != null)
+                        catalogUI.SetQuantityFromVoice(extractedQty);
+
+                    StartSpeech(SpeakConfirmation(extractedQty));
+                }
+                else if (text.Contains("want") || text.Contains("this") || text.Contains("select") || text.Contains("choose"))
+                {
+                    StartSpeech(SpeakClip(clipAskQuantity));
                 }
                 break;
 
             case PeetaState.AwaitingConfirmation:
-                if (text.Contains("yes") || text.Contains("start") || text.Contains("confirm") || text.Contains("proceed") || text.Contains("go"))
+                if (text.Contains("yes") || text.Contains("yeah") || text.Contains("sure") || text.Contains("ok") ||
+                    text.Contains("start") || text.Contains("confirm") || text.Contains("proceed") || text.Contains("go") || text.Contains("do it"))
                 {
                     StartRobotProcess();
                 }
                 else if (text.Contains("no") || text.Contains("cancel") || text.Contains("wrong") || text.Contains("change"))
                 {
-                    currentState = PeetaState.AwaitingQuantity;
-                    StartCoroutine(SpeakClip(clipRetryQuantity));
+                    currentState = PeetaState.InspectingOrAwaitingQuantity;
+                    if (catalogUI != null) catalogUI.SetQuantityFromVoice(0);
+                    StartSpeech(SpeakClip(clipRetryQuantity));
+                }
+                else if (extractedQty >= 1 && extractedQty <= 100 && extractedQty <= numberClips.Length)
+                {
+                    selectedQuantity = extractedQty;
+                    if (catalogUI != null) catalogUI.SetQuantityFromVoice(extractedQty);
+                    StartSpeech(SpeakConfirmation(extractedQty));
                 }
                 break;
         }
@@ -240,12 +265,12 @@ public class PeetaDirector : MonoBehaviour
         return bestMatch;
     }
 
-    // --- AZIONI SU GIOSTRA, CATALOGO E ROBOT ---
+    // --- AZIONI ---
 
     private void OpenAllCapsules()
     {
         currentState = PeetaState.BrowsingCarousel;
-        StartCoroutine(SpeakClip(clipShowAll));
+        StartSpeech(SpeakClip(clipShowAll));
 
         if (carousel != null)
             carousel.ShowAllOrbiting();
@@ -254,23 +279,38 @@ public class PeetaDirector : MonoBehaviour
     private void FocusSingleCapsule(CapsuleVoiceEntry capsule)
     {
         selectedCapsuleId = capsule.capsuleId;
-        currentState = PeetaState.InspectingCapsule;
-        StartCoroutine(SpeakClip(capsule.showClip));
+        currentState = PeetaState.InspectingOrAwaitingQuantity;
+        StartSpeech(SpeakCapsuleThenAskQty(capsule.showClip));
 
         if (carousel != null)
             carousel.FocusCapsuleByName(capsule.capsuleId);
     }
 
-    private void StartRobotProcess()
+    private void SelectCapsuleAndQuantityTogether(CapsuleVoiceEntry capsule, int qty)
     {
-        currentState = PeetaState.Idle;
-        StartCoroutine(SpeakClip(clipStartRobot));
-
-        if (catalogUI != null)
-            catalogUI.StartRobotFromVoice(selectedQuantity);
+        selectedCapsuleId = capsule.capsuleId;
+        selectedQuantity = qty;
+        currentState = PeetaState.AwaitingConfirmation;
 
         if (carousel != null)
-            carousel.HideCarousel();
+            carousel.FocusCapsuleByName(capsule.capsuleId);
+
+        if (catalogUI != null)
+            catalogUI.SetQuantityFromVoice(qty);
+
+        StartSpeech(SpeakConfirmation(qty));
+    }
+
+    private void StartRobotProcess()
+    {
+        currentState = PeetaState.BrowsingCarousel;
+        StartSpeech(SpeakClip(clipStartRobot));
+
+        if (catalogUI != null)
+            catalogUI.StartRobotFromVoiceOrUI(selectedQuantity);
+
+        if (carousel != null)
+            carousel.ShowAllOrbiting();
     }
 
     private void GoToStandby()
@@ -279,22 +319,52 @@ public class PeetaDirector : MonoBehaviour
         if (goodbyeClips != null && goodbyeClips.Length > 0)
         {
             AudioClip randomBye = goodbyeClips[UnityEngine.Random.Range(0, goodbyeClips.Length)];
-            StartCoroutine(SpeakClip(randomBye));
+            StartSpeech(SpeakClip(randomBye));
         }
 
         if (carousel != null)
             carousel.HideCarousel();
     }
 
-    // --- GESTIONE AUDIO ---
+    // --- GESTIONE AUDIO (evita sovrapposizioni se clicchi velocemente) ---
+
+    private void StartSpeech(IEnumerator routine)
+    {
+        if (currentSpeechCoroutine != null)
+            StopCoroutine(currentSpeechCoroutine);
+
+        peetaVoiceSource.Stop();
+        currentSpeechCoroutine = StartCoroutine(routine);
+    }
 
     private IEnumerator SpeakClip(AudioClip clip)
     {
-        if (clip == null) yield break;
+        if (clip == null) { isSpeaking = false; yield break; }
         isSpeaking = true;
         peetaVoiceSource.clip = clip;
         peetaVoiceSource.Play();
-        yield return new WaitForSeconds(clip.length + 0.15f);
+        yield return new WaitForSeconds(clip.length + 0.1f);
+        isSpeaking = false;
+    }
+
+    private IEnumerator SpeakCapsuleThenAskQty(AudioClip capsuleClip)
+    {
+        isSpeaking = true;
+
+        if (capsuleClip != null)
+        {
+            peetaVoiceSource.clip = capsuleClip;
+            peetaVoiceSource.Play();
+            yield return new WaitForSeconds(capsuleClip.length + 0.1f);
+        }
+
+        if (clipAskQuantity != null)
+        {
+            peetaVoiceSource.clip = clipAskQuantity;
+            peetaVoiceSource.Play();
+            yield return new WaitForSeconds(clipAskQuantity.length + 0.1f);
+        }
+
         isSpeaking = false;
     }
 
@@ -322,13 +392,11 @@ public class PeetaDirector : MonoBehaviour
         {
             peetaVoiceSource.clip = suffix;
             peetaVoiceSource.Play();
-            yield return new WaitForSeconds(suffix.length + 0.15f);
+            yield return new WaitForSeconds(suffix.length + 0.1f);
         }
 
         isSpeaking = false;
     }
-
-    // --- PARSER NUMERI DA 1 A 100 ---
 
     private int ExtractNumber1To100(string text)
     {
