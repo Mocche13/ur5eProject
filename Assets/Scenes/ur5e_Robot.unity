@@ -7449,6 +7449,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Clamping
   sceneLight: {fileID: 0}
   canGrabObject: 1
+  pickableTag: Pickable
   childObject: {fileID: 0}
   speed: 0.05
   invertDirection: 0
@@ -12319,6 +12320,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: Assembly-CSharp::Clamping
   sceneLight: {fileID: 0}
   canGrabObject: 0
+  pickableTag: Pickable
   childObject: {fileID: 0}
   speed: 0.05
   invertDirection: 0
@@ -16266,7 +16268,7 @@ MonoBehaviour:
   visionCamera: {fileID: 1041957836}
   inputRenderTexture: {fileID: 8400000, guid: f126e579da8a64f46ab6ec32ec35307a, type: 2}
   tableSurface: {fileID: 645012487318968763}
-  graspHeightOffset: 0.02
+  graspHeightOffset: 0.03
   confidenceThreshold: 0.75
   iouThreshold: 0.45
   lastDetections: []
@@ -22235,8 +22237,9 @@ MonoBehaviour:
     serializedVersion: 2
     m_Bits: 4294967295
   scalaCustom: {x: 1, y: 1, z: 1}
-  distanzaMinima: 0.05
+  distanzaMinima: 0.06
   tentativiMassimi: 30
+  tempoAssestamento: 2
   cancellaTuttiGliOggettiDeiPrefab: 1
   cancellaAncheNomiConCapsula: 1
   tavoloNero: {fileID: 0}

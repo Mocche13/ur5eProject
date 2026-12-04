@@ -5,6 +5,8 @@ public class Clamping : MonoBehaviour
     [Header("Riferimenti")]
     [SerializeField] private Light sceneLight;
     [SerializeField] private bool canGrabObject = true;
+    [Tooltip("Tag degli oggetti che la pinza può afferrare. Ignorerà tavolo e altri ostacoli.")]
+    [SerializeField] private string pickableTag = "Pickable";
     [Tooltip("Lascia vuoto per afferrare automaticamente qualsiasi oggetto toccato dalla pinza.")]
     public GameObject childObject;
 
@@ -21,6 +23,7 @@ public class Clamping : MonoBehaviour
     private GripperState state = GripperState.Opening;
 
     private ArticulationBody ab;
+    private Collider jawCollider;
     private float currentTargetPos;
     private bool isMoving = true;
     private Transform robotRoot;
@@ -31,6 +34,7 @@ public class Clamping : MonoBehaviour
     private void Awake()
     {
         ab = GetComponent<ArticulationBody>();
+        jawCollider = GetComponentInChildren<Collider>();
         robotRoot = transform.root;
     }
 
@@ -52,6 +56,10 @@ public class Clamping : MonoBehaviour
     {
         state = GripperState.Closing;
         isMoving = true;
+
+        if (ab != null) ab.WakeUp();
+
+        CheckExistingOverlap();
     }
 
     public void OpenGripper()
@@ -60,10 +68,8 @@ public class Clamping : MonoBehaviour
 
         if (objToRelease != null && objToRelease.transform.parent == transform)
         {
-            // Rende l'oggetto completamente indipendente nella scena (nessun genitore)
             objToRelease.transform.SetParent(null, true);
 
-            // Disattiva Is Trigger su tutti i collider dell'oggetto così resta solido sul tavolo
             Collider[] cols = objToRelease.GetComponentsInChildren<Collider>();
             for (int i = 0; i < cols.Length; i++)
             {
@@ -75,10 +81,10 @@ public class Clamping : MonoBehaviour
             {
                 rb.isKinematic = false;
                 rb.useGravity = true;
+                rb.WakeUp();
             }
         }
 
-        // Azzera i riferimenti per non interferire mai con gli oggetti già rilasciati
         grabbedObject = null;
         childObject = null;
 
@@ -86,9 +92,36 @@ public class Clamping : MonoBehaviour
         isMoving = true;
     }
 
+    private void CheckExistingOverlap()
+    {
+        if (jawCollider == null || !isMoving || state != GripperState.Closing) return;
+
+        Bounds b = jawCollider.bounds;
+        Collider[] hits = Physics.OverlapBox(b.center, b.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Collide);
+
+        for (int i = 0; i < hits.Length; i++)
+        {
+            if (hits[i] == jawCollider) continue;
+            if (hits[i].transform.root == robotRoot) continue;
+            if (!IsPickable(hits[i].gameObject)) continue;
+
+            Rigidbody hitRb = hits[i].GetComponentInParent<Rigidbody>();
+            if (hitRb != null) hitRb.WakeUp();
+
+            HandleContact(hits[i].gameObject);
+            if (!isMoving) break;
+        }
+    }
+
     private void FixedUpdate()
     {
         if (!isMoving || ab == null) return;
+
+        if (state == GripperState.Closing)
+        {
+            CheckExistingOverlap();
+            if (!isMoving) return;
+        }
 
         if (ab.jointType == ArticulationJointType.PrismaticJoint || 
             ab.jointType == ArticulationJointType.RevoluteJoint)
@@ -129,21 +162,41 @@ public class Clamping : MonoBehaviour
         HandleContact(collision.gameObject);
     }
 
+    private void OnCollisionStay(Collision collision)
+    {
+        HandleContact(collision.gameObject);
+    }
+
     private void OnTriggerEnter(Collider other)
     {
         HandleContact(other.gameObject);
+    }
+
+    private void OnTriggerStay(Collider other)
+    {
+        HandleContact(other.gameObject);
+    }
+
+    private bool IsPickable(GameObject obj)
+    {
+        if (string.IsNullOrEmpty(pickableTag)) return true;
+        if (obj.CompareTag(pickableTag)) return true;
+
+        // Controlla anche il genitore con Rigidbody nel caso il collider sia su un oggetto figlio
+        Rigidbody parentRb = obj.GetComponentInParent<Rigidbody>();
+        return parentRb != null && parentRb.gameObject.CompareTag(pickableTag);
     }
 
     private void HandleContact(GameObject hitObject)
     {
         if (!isMoving || state != GripperState.Closing) return;
         if (hitObject.transform.root == robotRoot) return;
+        if (!IsPickable(hitObject)) return;
 
         isMoving = false;
 
         if (!canGrabObject || grabbedObject != null) return;
 
-        // Risale all'oggetto con Rigidbody se il collider colpito è su un figlio
         Rigidbody targetRb = hitObject.GetComponentInParent<Rigidbody>();
         grabbedObject = targetRb != null ? targetRb.gameObject : hitObject;
 

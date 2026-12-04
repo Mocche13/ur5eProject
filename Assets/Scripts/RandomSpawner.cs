@@ -1,5 +1,6 @@
-using System.Collections.Generic;
 using UnityEngine;
+using System.Collections;
+using System.Collections.Generic;
 
 public class RandomSpawner : MonoBehaviour
 {
@@ -25,24 +26,26 @@ public class RandomSpawner : MonoBehaviour
     public float distanzaMinima = 0.08f;
     public int tentativiMassimi = 30;
 
+    [Header("Assestamento Fisico")]
+    [Tooltip("Secondi durante i quali la gravità resta attiva prima di essere disattivata.")]
+    public float tempoAssestamento = 2f;
+
     [Header("Pulizia Extra al Reset")]
-    [Tooltip("Se attivo, al reset cancella anche qualsiasi oggetto in scena che corrisponda ai prefabsDaSpawnare (anche se spostato sul tavolo nero o non tracciato in lista).")]
     public bool cancellaTuttiGliOggettiDeiPrefab = true;
-    [Tooltip("Se attivo, cancella al reset anche oggetti con 'capsul' o 'capsule' nel nome (case-insensitive).")]
     public bool cancellaAncheNomiConCapsula = true;
-    [Tooltip("Opzionale: trascina qui il tavolo nero per distruggere eventuali oggetti appoggiati sopra di esso al reset.")]
     public Transform tavoloNero;
     public float raggioPuliziaTavoloNero = 1.5f;
     public float altezzaMaxSopraTavoloNero = 0.30f;
 
     private readonly List<GameObject> oggettiGenerati = new List<GameObject>();
+    private Coroutine assestamentoCoroutine;
 
     void Start()
     {
         GeneraOggettiRandomici();
     }
 
-    /// <summary>Elimina le capsule generate in precedenza e le rigenera da capo.</summary>
+    /// <summary>Elimina gli oggetti generati in precedenza e li rigenera da capo (richiamato da ResetCubeButton).</summary>
     public void RigeneraOggetti()
     {
         PulisciOggettiGenerati();
@@ -51,6 +54,12 @@ public class RandomSpawner : MonoBehaviour
 
     public void PulisciOggettiGenerati()
     {
+        if (assestamentoCoroutine != null)
+        {
+            StopCoroutine(assestamentoCoroutine);
+            assestamentoCoroutine = null;
+        }
+
         for (int i = oggettiGenerati.Count - 1; i >= 0; i--)
         {
             if (oggettiGenerati[i] != null)
@@ -145,7 +154,6 @@ public class RandomSpawner : MonoBehaviour
             return;
         }
 
-        // Se non assegni nulla nell'Inspector, usa questo stesso GameObject come padre
         Transform parentTarget = contenitoreBatch != null ? contenitoreBatch : transform;
 
         Vector3 centroArea = superficieTavolo
@@ -153,6 +161,7 @@ public class RandomSpawner : MonoBehaviour
             : transform.position + offsetSpawn;
 
         List<Vector3> posizioniOccupate = new List<Vector3>();
+        List<GameObject> istanzeDaAssestare = new List<GameObject>();
 
         for (int i = 0; i < prefabsDaSpawnare.Length; i++)
         {
@@ -214,7 +223,6 @@ public class RandomSpawner : MonoBehaviour
                     GameObject istanza = Instantiate(prefab, posizioneAppoggio, rotazioneCasuale);
                     istanza.transform.localScale = scalaCustom;
 
-                    // Calcola l'altezza del bounding box dopo aver applicato la scala
                     float offsetY = CalcolaMezzaAltezza(istanza);
                     istanza.transform.position = new Vector3(
                         posizioneAppoggio.x,
@@ -222,9 +230,24 @@ public class RandomSpawner : MonoBehaviour
                         posizioneAppoggio.z
                     );
 
-                    // Rende la capsula figlia di Batch mantenendo posizione e scala nel mondo
                     istanza.transform.SetParent(parentTarget, true);
                     oggettiGenerati.Add(istanza);
+
+                    // Assicura che i BoxCollider siano solidi durante la caduta di assestamento
+                    BoxCollider[] boxCols = istanza.GetComponentsInChildren<BoxCollider>();
+                    for (int c = 0; c < boxCols.Length; c++)
+                    {
+                        boxCols[c].isTrigger = false;
+                    }
+
+                    Rigidbody rb = istanza.GetComponentInChildren<Rigidbody>();
+                    if (rb != null)
+                    {
+                        rb.isKinematic = false;
+                        rb.useGravity = true;
+                    }
+
+                    istanzeDaAssestare.Add(istanza);
                 }
                 else
                 {
@@ -232,6 +255,40 @@ public class RandomSpawner : MonoBehaviour
                 }
             }
         }
+
+        if (istanzeDaAssestare.Count > 0)
+        {
+            assestamentoCoroutine = StartCoroutine(DisattivaGravitaERiattivaTrigger(istanzeDaAssestare, tempoAssestamento));
+        }
+    }
+
+    private IEnumerator DisattivaGravitaERiattivaTrigger(List<GameObject> istanze, float ritardo)
+    {
+        yield return new WaitForSeconds(ritardo);
+
+        for (int i = 0; i < istanze.Count; i++)
+        {
+            GameObject obj = istanze[i];
+            if (obj == null) continue;
+
+            // 1. Disattiva gravità e ferma il movimento
+            Rigidbody rb = obj.GetComponentInChildren<Rigidbody>();
+            if (rb != null)
+            {
+                rb.useGravity = false;
+                rb.linearVelocity = Vector3.zero;
+                rb.angularVelocity = Vector3.zero;
+            }
+
+            // 2. Riattiva isTrigger sui BoxCollider per evitare spinte della pinza in presa
+            BoxCollider[] boxCols = obj.GetComponentsInChildren<BoxCollider>();
+            for (int c = 0; c < boxCols.Length; c++)
+            {
+                boxCols[c].isTrigger = true;
+            }
+        }
+
+        assestamentoCoroutine = null;
     }
 
     float CalcolaMezzaAltezza(GameObject obj)
