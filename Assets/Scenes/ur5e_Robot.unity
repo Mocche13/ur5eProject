@@ -3218,6 +3218,75 @@ CanvasRenderer:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 302292895}
   m_CullTransparentMesh: 1
+--- !u!1 &306191933
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 306191934}
+  - component: {fileID: 306191936}
+  - component: {fileID: 306191935}
+  m_Layer: 0
+  m_Name: ZonaScorrimento
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &306191934
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 306191933}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 2902740571421604569}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &306191935
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 306191933}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: a52ff156abf7768409f9945dbfb698ed, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::ConveyorMtion
+  speed: 0.05
+  direction: {x: -1, y: 0, z: 0}
+  targetTag: Pickable
+--- !u!65 &306191936
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 306191933}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 1
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.0216, y: 0.005899999, z: 0.00023770407}
+  m_Center: {x: 1.5901315e-12, y: -0.000000003580774, z: 0.000018851099}
 --- !u!1001 &324056882
 PrefabInstance:
   m_ObjectHideFlags: 0
@@ -12749,7 +12818,7 @@ Transform:
   m_GameObject: {fileID: 1041957835}
   serializedVersion: 2
   m_LocalRotation: {x: 0.6281125, y: -0, z: -0, w: 0.7781226}
-  m_LocalPosition: {x: -3.749, y: 1.439, z: -6.903}
+  m_LocalPosition: {x: -3.58908, y: 1.439, z: -6.903}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -21912,7 +21981,7 @@ MonoBehaviour:
   contenitoreBatch: {fileID: 890560948}
   superficieTavolo: {fileID: 645012487318968763}
   dimensioniTavolo: {x: 1.2, y: 0.4}
-  offsetSpawn: {x: 0, y: 0, z: 0.2}
+  offsetSpawn: {x: 0.1, y: 0, z: 0.2}
   altezzaPartenzaRaycast: 0.05
   layerPiano:
     serializedVersion: 2
@@ -27164,7 +27233,7 @@ Transform:
   m_GameObject: {fileID: 8597573616697628879}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0.70710677, z: -0.7071069, w: 0}
-  m_LocalPosition: {x: 1.7099199, y: 0.78, z: -1.3067989}
+  m_LocalPosition: {x: 1.55, y: 0.78, z: -1.3067989}
   m_LocalScale: {x: 99.99998, y: 99.999985, z: 100}
   m_ConstrainProportionsScale: 0
   m_Children:
@@ -28995,7 +29064,8 @@ Transform:
   m_LocalPosition: {x: 0.79999995, y: 0.805, z: -2.1999998}
   m_LocalScale: {x: 100, y: 100, z: 100}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 306191934}
   m_Father: {fileID: 213745902}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &3005937266217639223
