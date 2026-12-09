@@ -2306,7 +2306,7 @@ PrefabInstance:
       objectReference: {fileID: 0}
     - target: {fileID: 6598815579406187037, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
       propertyPath: m_IsActive
-      value: 1
+      value: 0
       objectReference: {fileID: 0}
     - target: {fileID: 8477477680821523469, guid: 18ddb545287c546e19cc77dc9fbb2189, type: 3}
       propertyPath: m_Enabled
@@ -33522,8 +33522,8 @@ MonoBehaviour:
   maxInteractionDistance: 1
   playerReference: {fileID: 0}
   blackoutDuration: 2
-  christmasMusic: {fileID: 8300000, guid: d20deae7fe3a908488cdcf5128da72b6, type: 3}
-  volume: 0.7
+  christmasMusic: {fileID: 8300000, guid: d9e54a3779a31a14593380f2e2945467, type: 3}
+  volume: 0.8
   beatSensitivity: 18
   christmasAmbientIntensity: 0.1
   roomLightsToTurnOff:
