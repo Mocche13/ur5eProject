@@ -29,7 +29,7 @@ public class RobotProgram : MonoBehaviour
     public List<JointPose> placementPoses = new List<JointPose>();
 
     [Header("Posa Intermedia (tra Home e Pick, angoli in gradi)")]
-    [Tooltip("Attiva il passaggio da questa posa prima di andare sul target di presa.")]
+    [Tooltip("Attiva il passaggio da questa posa prima di andare sul target di presa e dopo il rilascio.")]
     public bool useIntermediatePose = true;
     public float[] intermediateAnglesDeg = new float[UR5eRobotModel.JointCount];
 
@@ -91,7 +91,7 @@ public class RobotProgram : MonoBehaviour
     // SEQUENZA AUTOMATICA COMPLETA (Collega questo metodo al bottone UI)
     // ------------------------------------------------------------------
 
-    /// <summary>Esegue in sequenza: Intermedia -> MoveJ al target -> Grab -> Place[i] -> Release.</summary>
+    /// <summary>Esegue in sequenza: Intermedia -> MoveJ al target -> Grab -> Place[i] -> Release -> Intermedia.</summary>
     public void RunPickAndPlace()
     {
         if (motion == null)
@@ -211,6 +211,20 @@ public class RobotProgram : MonoBehaviour
             while (AreGrippersMoving())
             {
                 yield return null;
+            }
+        }
+
+        // 6. Ritorno alla posa intermedia dopo il rilascio
+        if (useIntermediatePose && intermediateAnglesDeg != null && intermediateAnglesDeg.Length == UR5eRobotModel.JointCount)
+        {
+            ActiveBeacon?.SetRobotMoving();
+            yield return motion.MoveJToAngles(intermediateAnglesDeg);
+            if (!motion.LastMoveSucceeded)
+            {
+                Debug.LogWarning("[RobotProgram] Sequenza interrotta durante il ritorno alla posa intermedia.");
+                ActiveBeacon?.SetError();
+                running = false;
+                yield break;
             }
         }
 
