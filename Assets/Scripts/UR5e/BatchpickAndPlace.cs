@@ -12,9 +12,15 @@ public class BatchPickAndPlace : MonoBehaviour
     [Tooltip("Trascina qui il testo TextMeshPro che contiene il numero di operazioni da eseguire.")]
     public TMP_Text quantityText;
 
+    [Tooltip("Trascina qui InspectionVisionSystem (che ha lo script DropZoneInspector).")]
+    public DropZoneInspector dropZoneInspector;
+
     [Header("Impostazioni Sequenza")]
     [Tooltip("Pausa in secondi tra un ciclo di Pick & Place e il successivo.")]
     public float delayBetweenItems = 0.5f;
+
+    [Tooltip("Secondi di attesa prima dello scatto di controllo qualità (imposta a 0 quando il robot tornerà già in posizione neutra).")]
+    public float inspectionDelay = 1.5f;
 
     private bool isBatchRunning = false;
     public bool IsBatchRunning => isBatchRunning;
@@ -72,6 +78,12 @@ public class BatchPickAndPlace : MonoBehaviour
             }
         }
 
+        // 1b. Avvia la sessione passando (capsule disponibili trovate, capsule richieste dall'utente)
+        if (dropZoneInspector != null && itemsToPick.Count > 0)
+        {
+            dropZoneInspector.StartInspectionSession(itemsToPick.Count, maxItemsToProcess);
+        }
+
         // 2. Esegue il ciclo Pick & Place per ogni oggetto selezionato
         for (int i = 0; i < itemsToPick.Count; i++)
         {
@@ -88,10 +100,26 @@ public class BatchPickAndPlace : MonoBehaviour
                 yield return null;
             }
 
+            // 2b. Controllo qualità sul singolo rilascio appena completato
+            if (dropZoneInspector != null)
+            {
+                if (inspectionDelay > 0f)
+                {
+                    yield return new WaitForSeconds(inspectionDelay);
+                }
+                dropZoneInspector.VerifySingleDrop();
+            }
+
             if (delayBetweenItems > 0f && i < itemsToPick.Count - 1)
             {
                 yield return new WaitForSeconds(delayBetweenItems);
             }
+        }
+
+        // 3. Verifica finale complessiva (tipo e numero totale consegnato)
+        if (dropZoneInspector != null && itemsToPick.Count > 0)
+        {
+            dropZoneInspector.VerifyFinalResult();
         }
 
         isBatchRunning = false;
