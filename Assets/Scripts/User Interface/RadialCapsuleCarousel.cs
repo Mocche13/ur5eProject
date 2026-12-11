@@ -8,6 +8,7 @@ public class RadialCapsuleCarousel : MonoBehaviour
     public Transform leftControllerAnchor;
     [Tooltip("Altezza sopra il controller sinistro (in metri, es. 0.10)")]
     public float heightAboveController = 0.10f;
+    public float selectedHeight = 0.065f;
     [Tooltip("Spostamento in avanti rispetto al controller sinistro (in metri, es. 0.05)")]
     public float forwardOffsetFromController = 0.05f;
     [Tooltip("Raggio dell'anello attorno al controller sinistro (in metri, es. 0.15)")]
@@ -109,7 +110,7 @@ public class RadialCapsuleCarousel : MonoBehaviour
             flatForward.Normalize();
 
             transform.position = leftControllerAnchor.position
-                               + Vector3.up * heightAboveController
+                               + Vector3.up * (selectedIndex >= 0 ? selectedHeight : heightAboveController)
                                + flatForward * forwardOffsetFromController;
 
             transform.rotation = Quaternion.LookRotation(flatForward);
@@ -159,6 +160,7 @@ public class RadialCapsuleCarousel : MonoBehaviour
 
     public void OnCapsuleClicked(int index)
     {
+        if (peetaDirector != null && peetaDirector.IsLaunching) return;
         if (index < 0 || index >= spawnedSlots.Count) return;
 
         FocusCapsuleByIndex(index);

@@ -35,6 +35,20 @@ public class PeetaDirector : MonoBehaviour
     public AudioClip clipSingleCapsuleSuffix;
     public AudioClip clipRetryQuantity;
     public AudioClip clipStartRobot;
+    public AudioClip clipKeypadPrompt, clipSelectedPrefix, clipSelectedSingular, clipSelectedPlural;
+    public bool IsSpeaking => isSpeaking;
+    public bool IsLaunching { get; private set; }
+    public void NotifyKeypadQuantity(int qty) {
+        if (IsLaunching || qty < 1 || qty > 100) return;
+        RegisterInteraction(); selectedQuantity = qty;
+        currentState = PeetaState.AwaitingConfirmation;
+        if (clipKeypadPrompt != null) StartSpeech(SpeakClip(clipKeypadPrompt));
+    }
+    public void NotifyKeypadClear() {
+        if (IsLaunching) return;
+        selectedQuantity = 0; currentState = PeetaState.InspectingOrAwaitingQuantity;
+        RegisterInteraction();
+    }
 
     [Header("Audio Voice (PEETA) - Risposte Extra & Diagnostica")]
     [Tooltip("Clip di avvio sistema (es. peeta_boot.wav). Se assegnata, ha la priorità all'avvio.")]
@@ -157,6 +171,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyCapsuleSelectedFromController(string capsuleName)
     {
+        if (IsLaunching) return;
         RegisterInteraction();
         CapsuleVoiceEntry entry = FindEntryByCapsuleName(capsuleName);
         selectedCapsuleId = capsuleName;
@@ -174,6 +189,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyBackToCarouselFromController()
     {
+        if (IsLaunching) return;
         RegisterInteraction();
         currentState = PeetaState.BrowsingCarousel;
         if (clipShowAll != null)
@@ -182,8 +198,9 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyConfirmedFromController(int qty)
     {
+        if (IsLaunching) return;
         RegisterInteraction();
-        if (qty <= 0)
+        if (qty <= 0 || qty > 100)
         {
             if (clipZeroQuantity != null)
                 StartSpeech(SpeakClip(clipZeroQuantity));
@@ -197,9 +214,14 @@ public class PeetaDirector : MonoBehaviour
     // Collega questo metodo all'evento di pressione del fungo rosso di emergenza
     public void NotifyEmergencyStopTriggered()
     {
+        IsLaunching = false;
+        selectedQuantity = 0;
+        currentState = PeetaState.InspectingOrAwaitingQuantity;
+        if (catalogUI != null) catalogUI.CancelPendingRobotStart();
         RegisterInteraction();
         if (clipEmergencyStop != null)
             StartSpeech(SpeakClip(clipEmergencyStop));
+        else { if (currentSpeechCoroutine != null) StopCoroutine(currentSpeechCoroutine); peetaVoiceSource.Stop(); isSpeaking = false; }
     }
 
     private CapsuleVoiceEntry FindEntryByCapsuleName(string capsuleName)
@@ -220,6 +242,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void ProcessCommand(string text)
     {
+        if (IsLaunching) return;
         if (text.Contains("jarvis"))
         {
             if (clipJarvisReply != null)
@@ -374,14 +397,25 @@ public class PeetaDirector : MonoBehaviour
 
     private void StartRobotProcess()
     {
+        if (IsLaunching || selectedQuantity < 1 || selectedQuantity > 100 || catalogUI == null) return;
+        IsLaunching = true;
+        StartSpeech(SpeakLaunch(selectedQuantity));
+    }
+
+    private IEnumerator SpeakLaunch(int qty)
+    {
+        isSpeaking = true;
+        AudioClip number = numberClips != null && qty <= numberClips.Length ? numberClips[qty-1] : null;
+        foreach (AudioClip clip in new AudioClip[] { clipSelectedPrefix, number, qty == 1 ? clipSelectedSingular : clipSelectedPlural, clipStartRobot }) {
+            if (clip == null || peetaVoiceSource == null) continue;
+            peetaVoiceSource.clip = clip; peetaVoiceSource.Play();
+            yield return new WaitForSeconds(clip.length + 0.1f);
+        }
+        if (!IsLaunching) yield break;
+        catalogUI.StartRobotFromVoiceOrUI(qty);
+        if (carousel != null) carousel.ShowAllOrbiting();
         currentState = PeetaState.BrowsingCarousel;
-        StartSpeech(SpeakClip(clipStartRobot));
-
-        if (catalogUI != null)
-            catalogUI.StartRobotFromVoiceOrUI(selectedQuantity);
-
-        if (carousel != null)
-            carousel.ShowAllOrbiting();
+        IsLaunching = false; isSpeaking = false; RegisterInteraction();
     }
 
     private void GoToStandby()

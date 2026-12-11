@@ -45,6 +45,18 @@ public class CapsuleCatalogUI : MonoBehaviour
     public int maxDigits = 3;
 
     private CapsuleData currentCapsule;
+    public CapsuleData CurrentCapsule => currentCapsule;
+    public float keypadVoiceDelay = 1.2f;
+    private Coroutine keypadPrompt, pendingRobot;
+    private bool Locked => peetaDirector != null && peetaDirector.IsLaunching;
+    private void CancelPrompt() { if (keypadPrompt != null) StopCoroutine(keypadPrompt); keypadPrompt = null; }
+    public void CancelPendingRobotStart() { CancelPrompt(); if (pendingRobot != null) StopCoroutine(pendingRobot); pendingRobot = null; isWaitingToStartRobot = false; }
+    private IEnumerator PromptQuantity() {
+        yield return new WaitForSeconds(keypadVoiceDelay);
+        while (peetaDirector != null && peetaDirector.IsSpeaking) yield return null;
+        keypadPrompt = null;
+        if (IsOpen() && !Locked && peetaDirector != null) peetaDirector.NotifyKeypadQuantity(GetSelectedQuantity());
+    }
     private string currentQuantityString = "";
     private bool isWaitingToStartRobot = false;
 
@@ -64,15 +76,16 @@ public class CapsuleCatalogUI : MonoBehaviour
 
     public void ShowDetails(CapsuleData data)
     {
-        if (data == null) return;
+        if (data == null || Locked) return;
+        CancelPrompt();
         currentCapsule = data;
 
         if (nameText != null) nameText.text = data.capsuleName;
-        if (originalManufacturerText != null) originalManufacturerText.text = $"Original Manufacturer:\n{data.originalManufacturer}";
-        if (compatibleManufacturerText != null) compatibleManufacturerText.text = $"Compatible Manufacturer:\n{data.compatibleManufacturer}";
-        if (materialText != null) materialText.text = $"Material: {data.material}";
-        if (machinesText != null) machinesText.text = $"Compatible Machines:\n{data.compatibleMachines}";
-        if (productTypeText != null) productTypeText.text = $"Product Type: {data.productType}";
+        if (originalManufacturerText != null) originalManufacturerText.text = $"<color=#40E6FF>Original Manufacturer:</color>\n{data.originalManufacturer}";
+        if (compatibleManufacturerText != null) compatibleManufacturerText.text = $"<color=#40E6FF>Compatible Manufacturer:</color>\n{data.compatibleManufacturer}";
+        if (materialText != null) materialText.text = $"<color=#40E6FF>Material:</color> {data.material}";
+        if (machinesText != null) machinesText.text = $"<color=#40E6FF>Compatible Machines:</color>\n{data.compatibleMachines}";
+        if (productTypeText != null) productTypeText.text = $"<color=#40E6FF>Product Type:</color> {data.productType}";
 
         ResetQuantity();
         if (faceUserOnOpen) PlaceInFrontOfUser();
@@ -102,6 +115,7 @@ public class CapsuleCatalogUI : MonoBehaviour
 
     public void HideDetails()
     {
+        CancelPrompt();
         if (detailsPanel != null) detailsPanel.SetActive(false);
     }
 
@@ -120,6 +134,7 @@ public class CapsuleCatalogUI : MonoBehaviour
 
     public void OnBackPressed()
     {
+        if (Locked) return;
         PlayClickSound();
         if (carousel != null)
             carousel.ShowAllOrbiting();
@@ -135,24 +150,33 @@ public class CapsuleCatalogUI : MonoBehaviour
 
     public void OnDigitPressed(string digit)
     {
+        if (Locked) return;
         PlayClickSound();
         if (currentQuantityString.Length >= maxDigits) return;
         if (currentQuantityString == "0") currentQuantityString = "";
 
+        if (!int.TryParse(currentQuantityString + digit, out int candidate) || candidate > 100) return;
         currentQuantityString += digit;
         UpdateQuantityDisplay();
+        CancelPrompt();
+        if (peetaDirector != null) { peetaDirector.NotifyKeypadClear(); keypadPrompt = StartCoroutine(PromptQuantity()); }
     }
 
     public void OnClearPressed()
     {
+        if (Locked) return;
         PlayClickSound();
+        CancelPrompt();
         ResetQuantity();
+        if (peetaDirector != null) peetaDirector.NotifyKeypadClear();
     }
 
     public void OnConfirmPressed()
     {
+        if (Locked) return;
+        CancelPrompt();
         int qty = GetSelectedQuantity();
-        if (qty <= 0 || currentCapsule == null) return;
+        if (qty <= 0 || qty > 100 || currentCapsule == null) return;
 
         PlayClickSound();
 
@@ -168,13 +192,14 @@ public class CapsuleCatalogUI : MonoBehaviour
 
     public void SetQuantityFromVoice(int qty)
     {
+        CancelPrompt();
         currentQuantityString = qty.ToString();
         UpdateQuantityDisplay();
     }
 
     public void StartRobotFromVoiceOrUI(int qty)
     {
-        if (qty <= 0 || currentCapsule == null) return;
+        if (qty <= 0 || qty > 100 || currentCapsule == null) return;
 
         if (visionBatchManager == null || batchPickAndPlace == null)
         {
@@ -189,10 +214,11 @@ public class CapsuleCatalogUI : MonoBehaviour
             return;
         }
 
+        CancelPrompt();
         currentQuantityString = qty.ToString();
         UpdateQuantityDisplay();
 
-        StartCoroutine(DelayedRobotRoutine(currentCapsule));
+        pendingRobot = StartCoroutine(DelayedRobotRoutine(currentCapsule));
     }
 
     private IEnumerator DelayedRobotRoutine(CapsuleData capsule)
@@ -221,6 +247,7 @@ public class CapsuleCatalogUI : MonoBehaviour
         batchPickAndPlace.StartBatchPickAndPlace();
 
         isWaitingToStartRobot = false;
+        pendingRobot = null;
     }
 
     private void PlayClickSound()
