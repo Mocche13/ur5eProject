@@ -36,6 +36,20 @@ public class PeetaDirector : MonoBehaviour
     public AudioClip clipRetryQuantity;
     public AudioClip clipStartRobot;
 
+    [Header("Audio Voice (PEETA) - Risposte Extra & Diagnostica")]
+    [Tooltip("Clip di avvio sistema (es. peeta_boot.wav). Se assegnata, ha la priorità all'avvio.")]
+    public AudioClip clipBootOnline;
+    [Tooltip("Clip quando la quantità confermata è 0 (es. peeta_zero_qty.wav)")]
+    public AudioClip clipZeroQuantity;
+    [Tooltip("Clip quando viene premuto il fungo di emergenza (es. peeta_estop.wav)")]
+    public AudioClip clipEmergencyStop;
+    [Tooltip("Clip di inattività dopo idleTimeoutSeconds (es. peeta_idle.wav)")]
+    public AudioClip clipIdleComment;
+    [Tooltip("Clip quando l'utente pronuncia 'Jarvis' (es. peeta_jarvis_reply.wav)")]
+    public AudioClip clipJarvisReply;
+    [Tooltip("Secondi di inattività prima della battuta idle (0 per disattivare)")]
+    public float idleTimeoutSeconds = 30f;
+
     [Header("Audio Numeri (1 a 100)")]
     public AudioClip[] numberClips;
 
@@ -57,8 +71,13 @@ public class PeetaDirector : MonoBehaviour
     private bool isSpeaking = false;
     private Coroutine currentSpeechCoroutine;
 
+    private float lastInteractionTime;
+    private bool hasSpokenIdleThisCycle = false;
+
     private IEnumerator Start()
     {
+        lastInteractionTime = Time.time;
+
         if (Microphone.devices.Length == 0)
         {
             Debug.LogError("[PEETA] Nessun microfono rilevato!");
@@ -74,12 +93,35 @@ public class PeetaDirector : MonoBehaviour
         microphoneRecord.StartRecord();
 
         currentState = PeetaState.BrowsingCarousel;
+        RegisterInteraction();
 
-        if (welcomeClips != null && welcomeClips.Length > 0)
+        if (clipBootOnline != null)
+        {
+            StartSpeech(SpeakClip(clipBootOnline));
+        }
+        else if (welcomeClips != null && welcomeClips.Length > 0)
         {
             AudioClip randomWelcome = welcomeClips[UnityEngine.Random.Range(0, welcomeClips.Length)];
             StartSpeech(SpeakClip(randomWelcome));
         }
+    }
+
+    private void Update()
+    {
+        if (idleTimeoutSeconds <= 0f || isSpeaking || currentState == PeetaState.Idle || clipIdleComment == null)
+            return;
+
+        if (!hasSpokenIdleThisCycle && (Time.time - lastInteractionTime >= idleTimeoutSeconds))
+        {
+            hasSpokenIdleThisCycle = true;
+            StartSpeech(SpeakClip(clipIdleComment));
+        }
+    }
+
+    private void RegisterInteraction()
+    {
+        lastInteractionTime = Time.time;
+        hasSpokenIdleThisCycle = false;
     }
 
     private async void OnAudioRecorded(AudioChunk recordedAudio)
@@ -104,16 +146,18 @@ public class PeetaDirector : MonoBehaviour
 
         if (!string.IsNullOrEmpty(transcript))
         {
+            RegisterInteraction();
             ProcessCommand(transcript);
         }
 
         microphoneRecord.StartRecord();
     }
 
-    // --- METODI CHIAMATI DAL CONTROLLER VR ---
+    // --- METODI CHIAMATI DAL CONTROLLER VR / SCENA ---
 
     public void NotifyCapsuleSelectedFromController(string capsuleName)
     {
+        RegisterInteraction();
         CapsuleVoiceEntry entry = FindEntryByCapsuleName(capsuleName);
         selectedCapsuleId = capsuleName;
         currentState = PeetaState.InspectingOrAwaitingQuantity;
@@ -130,6 +174,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyBackToCarouselFromController()
     {
+        RegisterInteraction();
         currentState = PeetaState.BrowsingCarousel;
         if (clipShowAll != null)
             StartSpeech(SpeakClip(clipShowAll));
@@ -137,8 +182,24 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyConfirmedFromController(int qty)
     {
+        RegisterInteraction();
+        if (qty <= 0)
+        {
+            if (clipZeroQuantity != null)
+                StartSpeech(SpeakClip(clipZeroQuantity));
+            return;
+        }
+
         selectedQuantity = qty;
         StartRobotProcess();
+    }
+
+    // Collega questo metodo all'evento di pressione del fungo rosso di emergenza
+    public void NotifyEmergencyStopTriggered()
+    {
+        RegisterInteraction();
+        if (clipEmergencyStop != null)
+            StartSpeech(SpeakClip(clipEmergencyStop));
     }
 
     private CapsuleVoiceEntry FindEntryByCapsuleName(string capsuleName)
@@ -159,6 +220,13 @@ public class PeetaDirector : MonoBehaviour
 
     public void ProcessCommand(string text)
     {
+        if (text.Contains("jarvis"))
+        {
+            if (clipJarvisReply != null)
+                StartSpeech(SpeakClip(clipJarvisReply));
+            return;
+        }
+
         bool calledPeeta = text.Contains("peeta") || text.Contains("peter") || text.Contains("pita") || text.Contains("pizza") || text.Contains("peta");
 
         if (text.Contains("goodbye") || text.Contains("bye") || (calledPeeta && (text.Contains("sleep") || text.Contains("standby") || text.Contains("stop"))))
@@ -202,7 +270,11 @@ public class PeetaDirector : MonoBehaviour
                 break;
 
             case PeetaState.InspectingOrAwaitingQuantity:
-                if (extractedQty >= 1 && extractedQty <= 100 && extractedQty <= numberClips.Length)
+                if (Regex.IsMatch(text, @"\b(0|zero)\b") && clipZeroQuantity != null)
+                {
+                    StartSpeech(SpeakClip(clipZeroQuantity));
+                }
+                else if (extractedQty >= 1 && extractedQty <= 100 && extractedQty <= numberClips.Length)
                 {
                     selectedQuantity = extractedQty;
                     currentState = PeetaState.AwaitingConfirmation;
@@ -344,6 +416,7 @@ public class PeetaDirector : MonoBehaviour
         peetaVoiceSource.Play();
         yield return new WaitForSeconds(clip.length + 0.1f);
         isSpeaking = false;
+        RegisterInteraction();
     }
 
     private IEnumerator SpeakCapsuleThenAskQty(AudioClip capsuleClip)
@@ -365,6 +438,7 @@ public class PeetaDirector : MonoBehaviour
         }
 
         isSpeaking = false;
+        RegisterInteraction();
     }
 
     private IEnumerator SpeakConfirmation(int number)
@@ -395,6 +469,7 @@ public class PeetaDirector : MonoBehaviour
         }
 
         isSpeaking = false;
+        RegisterInteraction();
     }
 
     private int ExtractNumber1To100(string text)

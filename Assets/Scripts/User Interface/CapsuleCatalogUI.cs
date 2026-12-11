@@ -33,12 +33,12 @@ public class CapsuleCatalogUI : MonoBehaviour
     public TextMeshProUGUI productTypeText;
 
     [Header("Posizionamento di fronte all'Utente")]
-    [Tooltip("Distanza davanti agli occhi dell'utente quando si apre il pannello")]
-    public float distanceInFrontOfUser = 1.15f;
-    [Tooltip("Spostamento laterale rispetto al centro dello sguardo (0.15 = leggermente a destra)")]
-    public float horizontalOffset = 0.15f;
-    [Tooltip("Altezza rispetto agli occhi (-0.10 = leggermente più in basso per comodità)")]
-    public float verticalOffset = -0.10f;
+    public bool faceUserOnOpen = true;
+    public float distanceInFrontOfUser = 1.20f;
+    public float horizontalOffset = 0.22f;
+    public float verticalOffset = 0.05f;
+    [Tooltip("Compensa l'orientamento Blender -> Unity (-90 su X mette in piedi il pannello FBX).")]
+    public Vector3 fbxRotationOffset = new Vector3(-90f, 0f, 0f);
 
     [Header("Tastierino Numerico Quantità")]
     public TextMeshProUGUI quantityDisplayText;
@@ -75,7 +75,7 @@ public class CapsuleCatalogUI : MonoBehaviour
         if (productTypeText != null) productTypeText.text = $"Product Type: {data.productType}";
 
         ResetQuantity();
-        PlaceInFrontOfUser();
+        if (faceUserOnOpen) PlaceInFrontOfUser();
 
         if (detailsPanel != null) detailsPanel.SetActive(true);
     }
@@ -97,7 +97,7 @@ public class CapsuleCatalogUI : MonoBehaviour
                            + flatRight * horizontalOffset
                            + Vector3.up * verticalOffset;
 
-        transform.rotation = Quaternion.LookRotation(flatForward);
+        transform.rotation = Quaternion.LookRotation(flatForward) * Quaternion.Euler(fbxRotationOffset);
     }
 
     public void HideDetails()
@@ -129,6 +129,9 @@ public class CapsuleCatalogUI : MonoBehaviour
         if (peetaDirector != null)
             peetaDirector.NotifyBackToCarouselFromController();
     }
+
+    public void OnBackButtonPressed() => OnBackPressed();
+    public void ReturnToCarousel() => OnBackPressed();
 
     public void OnDigitPressed(string digit)
     {

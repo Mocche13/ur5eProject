@@ -81,13 +81,11 @@ public class RadialCapsuleCarousel : MonoBehaviour
             instance.transform.localPosition = Vector3.zero;
             instance.transform.localRotation = Quaternion.identity;
 
-            // Disattiva eventuali collider grandi dentro il prefab 3D
             foreach (var childCol in instance.GetComponentsInChildren<Collider>())
             {
                 childCol.enabled = false;
             }
 
-            // Unico collider compatto sullo slot per il raggio del controller destro
             SphereCollider col = slot.GetComponent<SphereCollider>();
             if (col == null) col = slot.AddComponent<SphereCollider>();
             col.radius = 0.045f;
@@ -129,7 +127,6 @@ public class RadialCapsuleCarousel : MonoBehaviour
         }
         else if (selectedIndex >= 0 && selectedIndex < spawnedSlots.Count)
         {
-            // La capsula selezionata va al centro sopra il controller sinistro e si ingrandisce
             Transform selectedSlot = spawnedSlots[selectedIndex];
             selectedSlot.localPosition = Vector3.Lerp(selectedSlot.localPosition, Vector3.zero, Time.deltaTime * ringSmoothSpeed);
             selectedSlot.Rotate(Vector3.up, selfSpinSpeed * Time.deltaTime, Space.Self);
@@ -160,7 +157,6 @@ public class RadialCapsuleCarousel : MonoBehaviour
         }
     }
 
-    // --- SELEZIONE DA CONTROLLER VR ---
     public void OnCapsuleClicked(int index)
     {
         if (index < 0 || index >= spawnedSlots.Count) return;
@@ -173,7 +169,6 @@ public class RadialCapsuleCarousel : MonoBehaviour
         }
     }
 
-    // --- METODI CHIAMATI DA PEETA (VOCE) O TASTO BACK ---
     public void ShowAllOrbiting()
     {
         isVisible = true;
@@ -213,7 +208,6 @@ public class RadialCapsuleCarousel : MonoBehaviour
         isOrbitingContinuously = false;
         selectedIndex = index;
 
-        // Mostra SOLO la capsula selezionata e nasconde momentaneamente le altre 6
         for (int i = 0; i < spawnedSlots.Count; i++)
         {
             spawnedSlots[i].gameObject.SetActive(i == selectedIndex);

@@ -9,6 +9,9 @@ public class DoorKeypadController : MonoBehaviour
     [Tooltip("Se true, verifica il PIN appena raggiunge la lunghezza di correctPin")]
     public bool autoSubmitOnFullLength = false;
 
+    [Header("Diagnostica & Telemetria")]
+    public KeypadDiagnosticsModule diagnosticsModule;
+
     [Header("Porta")]
     public SmartDoorController doorController;
 
@@ -29,6 +32,7 @@ public class DoorKeypadController : MonoBehaviour
     private void Awake()
     {
         if (audioSource == null) audioSource = GetComponent<AudioSource>();
+        if (diagnosticsModule == null) diagnosticsModule = GetComponent<KeypadDiagnosticsModule>();
     }
 
     private void Start()
@@ -68,9 +72,16 @@ public class DoorKeypadController : MonoBehaviour
 
     public void VerifyPin()
     {
-        if (currentInput == correctPin)
+        string entered = currentInput;
+        currentInput = "";
+
+        if (diagnosticsModule != null && diagnosticsModule.EvaluateServiceCode(entered))
         {
-            currentInput = "";
+            return;
+        }
+
+        if (entered == correctPin)
+        {
             SetLedColor(successColor);
             PlayClip(pinCorrectSound);
 
@@ -81,7 +92,6 @@ public class DoorKeypadController : MonoBehaviour
         }
         else
         {
-            currentInput = "";
             PlayClip(pinWrongSound);
             StartCoroutine(FlashErrorRoutine());
         }
