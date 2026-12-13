@@ -22,6 +22,9 @@ public class DropZoneInspector : MonoBehaviour
     [Tooltip("Trascina qui l'oggetto 'batch' (usato come fallback per il numero di capsule attese)")]
     public Transform batchTransform;
 
+    [Tooltip("Trascina qui il tavolo di arrivo (deve avere un Collider): ignora tutto ciò che è fuori dal tavolo")]
+    public Collider dropTableCollider;
+
     // =========================================================================
     // 2. FEEDBACK UI (MESSAGGIO PER L'UTENTE)
     // =========================================================================
@@ -246,13 +249,24 @@ public class DropZoneInspector : MonoBehaviour
     }
 
     /// <summary>
-    /// Helper: conta quante capsule di ciascuna classe sono presenti in una lista di rilevamenti.
+    /// Helper: conta solo le capsule che cadono fisicamente dentro i limiti X/Z del tavolo di arrivo.
     /// </summary>
     private Dictionary<string, int> CountByClass(List<DetectedCapsule> detections)
     {
         Dictionary<string, int> counts = new Dictionary<string, int>();
         foreach (DetectedCapsule cap in detections)
         {
+            // Se abbiamo assegnato il Collider del tavolo, ignora tutto ciò che è fuori dai suoi bordi X/Z
+            if (dropTableCollider != null)
+            {
+                Bounds b = dropTableCollider.bounds;
+                if (cap.worldPosition.x < b.min.x || cap.worldPosition.x > b.max.x ||
+                    cap.worldPosition.z < b.min.z || cap.worldPosition.z > b.max.z)
+                {
+                    continue;
+                }
+            }
+
             if (counts.ContainsKey(cap.className))
                 counts[cap.className]++;
             else
@@ -260,7 +274,7 @@ public class DropZoneInspector : MonoBehaviour
         }
         return counts;
     }
-
+    
     /// <summary>
     /// Helper: calcola quante NUOVE capsule di una specifica classe sono comparse rispetto alla baseline iniziale.
     /// </summary>
