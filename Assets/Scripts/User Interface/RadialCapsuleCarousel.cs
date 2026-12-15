@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.XR.Interaction.Toolkit.Interactables;
 
 public class RadialCapsuleCarousel : MonoBehaviour
 {
@@ -91,9 +92,23 @@ public class RadialCapsuleCarousel : MonoBehaviour
             if (col == null) col = slot.AddComponent<SphereCollider>();
             col.radius = 0.045f;
 
+            XRSimpleInteractable xrInteractable = instance.GetComponentInChildren<XRSimpleInteractable>(true);
+            if (xrInteractable == null)
+            {
+                xrInteractable = slot.GetComponent<XRSimpleInteractable>();
+                if (xrInteractable == null)
+                    xrInteractable = slot.AddComponent<XRSimpleInteractable>();
+            }
+
+            bool wasEnabled = xrInteractable.enabled;
+            xrInteractable.enabled = false;
+            xrInteractable.colliders.Clear();
+            xrInteractable.colliders.Add(col);
+            xrInteractable.enabled = wasEnabled;
+
             CapsuleItemInteractable interactable = slot.GetComponent<CapsuleItemInteractable>();
             if (interactable == null) interactable = slot.AddComponent<CapsuleItemInteractable>();
-            interactable.Setup(i, this);
+            interactable.Setup(i, this, xrInteractable);
 
             spawnedSlots.Add(slot.transform);
             baseScales.Add(slot.transform.localScale);
