@@ -1441,6 +1441,155 @@ Transform:
   - {fileID: 8273956}
   m_Father: {fileID: 1724402739}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!1 &107466382 stripped
+GameObject:
+  m_CorrespondingSourceObject: {fileID: -3065479726095262104, guid: 1fab51cf9f133a34d8fff32559a5a0ce, type: 3}
+  m_PrefabInstance: {fileID: 1004665881}
+  m_PrefabAsset: {fileID: 0}
+--- !u!114 &107466386
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 107466382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 79b869faa0df04f4abaa1b035993e6d8, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::EmergencyStop
+  robotProgram: {fileID: 194092457}
+  robotMotion: {fileID: 194092458}
+  robotModel: {fileID: 194092456}
+  batchPickAndPlace: {fileID: 0}
+  grippers: []
+  catalogUI: {fileID: 0}
+  peetaDirector: {fileID: 0}
+  notifyPeetaOnEmergencyStop: 1
+  beacon: {fileID: 0}
+  lockUntilReset: 1
+  allowMouseClick: 1
+  raycastCamera: {fileID: 0}
+  maxClickDistance: 30
+--- !u!114 &107466387
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 107466382}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 8a35f6cfbfba9b548aaa00d52cfe8a50, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Unity.XR.Interaction.Toolkit::UnityEngine.XR.Interaction.Toolkit.Interactables.XRSimpleInteractable
+  m_InteractionManager: {fileID: 0}
+  m_Colliders: []
+  m_InteractionLayers:
+    m_Bits: 1
+  m_DistanceCalculationMode: 1
+  m_SelectMode: 0
+  m_FocusMode: 1
+  m_CustomReticle: {fileID: 0}
+  m_AllowGazeInteraction: 0
+  m_AllowGazeSelect: 0
+  m_OverrideGazeTimeToSelect: 0
+  m_GazeTimeToSelect: 0.5
+  m_OverrideTimeToAutoDeselectGaze: 0
+  m_TimeToAutoDeselectGaze: 3
+  m_AllowGazeAssistance: 0
+  m_FirstHoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastHoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_HoverExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstSelectEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastSelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_SelectEntered:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 107466386}
+        m_TargetAssemblyTypeName: EmergencyStop, Assembly-CSharp
+        m_MethodName: TriggerEmergencyStop
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  m_SelectExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FirstFocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_LastFocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusEntered:
+    m_PersistentCalls:
+      m_Calls: []
+  m_FocusExited:
+    m_PersistentCalls:
+      m_Calls: []
+  m_Activated:
+    m_PersistentCalls:
+      m_Calls:
+      - m_Target: {fileID: 107466386}
+        m_TargetAssemblyTypeName: EmergencyStop, Assembly-CSharp
+        m_MethodName: TriggerEmergencyStop
+        m_Mode: 1
+        m_Arguments:
+          m_ObjectArgument: {fileID: 0}
+          m_ObjectArgumentAssemblyTypeName: UnityEngine.Object, UnityEngine
+          m_IntArgument: 0
+          m_FloatArgument: 0
+          m_StringArgument: 
+          m_BoolArgument: 0
+        m_CallState: 2
+  m_Deactivated:
+    m_PersistentCalls:
+      m_Calls: []
+  m_StartingHoverFilters: []
+  m_StartingSelectFilters: []
+  m_StartingInteractionStrengthFilters: []
+  m_AutoFindParentInteractableInHierarchy: 0
+  m_ParentInteractableObject: {fileID: 0}
+--- !u!65 &107466388
+BoxCollider:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 107466382}
+  m_Material: {fileID: 0}
+  m_IncludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_ExcludeLayers:
+    serializedVersion: 2
+    m_Bits: 0
+  m_LayerOverridePriority: 0
+  m_IsTrigger: 0
+  m_ProvidesContacts: 0
+  m_Enabled: 1
+  serializedVersion: 3
+  m_Size: {x: 0.00044000018, y: 0.00043999995, z: 0.00016000011}
+  m_Center: {x: 0, y: 0.000000007450581, z: 0.0000000037252903}
 --- !u!1 &110736309
 GameObject:
   m_ObjectHideFlags: 0
@@ -8067,6 +8216,8 @@ MonoBehaviour:
   robotProgram: {fileID: 194092457}
   robotMotion: {fileID: 194092458}
   robotModel: {fileID: 194092456}
+  batchPickAndPlace: {fileID: 0}
+  catalogUI: {fileID: 0}
   useIntermediatePoseAsReset: 1
   moveSmoothlyInsteadOfInstantSnap: 1
   smoothResetSpeedDeg: 90
@@ -12974,6 +13125,15 @@ PrefabInstance:
     m_RemovedGameObjects: []
     m_AddedGameObjects: []
     m_AddedComponents:
+    - targetCorrespondingSourceObject: {fileID: -3065479726095262104, guid: 1fab51cf9f133a34d8fff32559a5a0ce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 107466388}
+    - targetCorrespondingSourceObject: {fileID: -3065479726095262104, guid: 1fab51cf9f133a34d8fff32559a5a0ce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 107466387}
+    - targetCorrespondingSourceObject: {fileID: -3065479726095262104, guid: 1fab51cf9f133a34d8fff32559a5a0ce, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 107466386}
     - targetCorrespondingSourceObject: {fileID: -5956624214990672695, guid: 1fab51cf9f133a34d8fff32559a5a0ce, type: 3}
       insertIndex: -1
       addedObject: {fileID: 1267272255}
@@ -17665,6 +17825,8 @@ MonoBehaviour:
   robotProgram: {fileID: 194092457}
   robotMotion: {fileID: 194092458}
   robotModel: {fileID: 194092456}
+  batchPickAndPlace: {fileID: 0}
+  catalogUI: {fileID: 0}
   useIntermediatePoseAsReset: 1
   moveSmoothlyInsteadOfInstantSnap: 1
   smoothResetSpeedDeg: 90

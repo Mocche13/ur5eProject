@@ -8,6 +8,8 @@ public class ResetCubeButton : MonoBehaviour, IPointerClickHandler
     public RobotProgram robotProgram;
     public RobotMotionController robotMotion;
     public UR5eRobotModel robotModel;
+    public BatchPickAndPlace batchPickAndPlace;
+    public CapsuleCatalogUI catalogUI;
 
     [Header("Posa di Reset (Braccio Alzato)")]
     [Tooltip("Se attivo, usa la posa intermedia (intermediateAnglesDeg) di RobotProgram come posa di reset.")]
@@ -78,14 +80,37 @@ public class ResetCubeButton : MonoBehaviour, IPointerClickHandler
     {
         ResolveReferences();
 
+        if (catalogUI != null)
+        {
+            catalogUI.CancelPendingRobotStart();
+        }
+
+        if (batchPickAndPlace != null)
+        {
+            batchPickAndPlace.ForceStopBatch();
+        }
+
         if (robotMotion != null)
         {
+            robotMotion.SetEmergencyStop(false);
             robotMotion.Stop();
+            robotMotion.StopAllCoroutines();
         }
 
         if (robotProgram != null)
         {
             robotProgram.ForceResetState();
+
+            if (robotProgram.grippers != null)
+            {
+                for (int i = 0; i < robotProgram.grippers.Length; i++)
+                {
+                    if (robotProgram.grippers[i] != null)
+                    {
+                        robotProgram.grippers[i].OpenGripper();
+                    }
+                }
+            }
         }
 
         float[] targetAngles = ResolveResetAngles();
@@ -187,6 +212,8 @@ public class ResetCubeButton : MonoBehaviour, IPointerClickHandler
                 ? robotMotion.robot
                 : FindAnyObjectByType<UR5eRobotModel>();
         }
+        if (batchPickAndPlace == null) batchPickAndPlace = FindAnyObjectByType<BatchPickAndPlace>();
+        if (catalogUI == null) catalogUI = FindAnyObjectByType<CapsuleCatalogUI>();
         if (capsuleSpawner == null) capsuleSpawner = FindAnyObjectByType<RandomSpawner>();
     }
 }

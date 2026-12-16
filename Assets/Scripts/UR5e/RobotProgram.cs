@@ -100,6 +100,12 @@ public class RobotProgram : MonoBehaviour
             ActiveBeacon?.SetError();
             return;
         }
+        if (motion.IsEmergencyStopped)
+        {
+            Debug.LogWarning("[RobotProgram] Avvio bloccato: Emergency Stop attivo. Premi Reset per riprendere.", this);
+            ActiveBeacon?.SetError();
+            return;
+        }
         if (running)
         {
             Debug.LogWarning("[RobotProgram] Ciclo Pick & Place già in esecuzione.", this);

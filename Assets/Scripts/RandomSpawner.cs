@@ -80,6 +80,8 @@ public class RandomSpawner : MonoBehaviour
                 if (!go.scene.IsValid()) continue;
                 if (go == gameObject || (contenitoreBatch != null && go == contenitoreBatch.gameObject)) continue;
                 if (tavoloNero != null && (go.transform == tavoloNero || go.transform.IsChildOf(tavoloNero))) continue;
+                if (go.GetComponentInParent<RadialCapsuleCarousel>(true) != null) continue;
+                if (go.GetComponentInParent<CapsuleCatalogUI>(true) != null) continue;
 
                 if (CorrispondeAiPrefab(go))
                 {
@@ -100,6 +102,8 @@ public class RandomSpawner : MonoBehaviour
                 if (targetObj.GetComponentInParent<UR5eRobotModel>() != null) continue;
                 if (targetObj.GetComponentInParent<RandomSpawner>() != null) continue;
                 if (targetObj.GetComponentInParent<RobotBeaconController>() != null) continue;
+                if (targetObj.GetComponentInParent<RadialCapsuleCarousel>(true) != null) continue;
+                if (targetObj.GetComponentInParent<CapsuleCatalogUI>(true) != null) continue;
 
                 float dy = targetObj.transform.position.y - tavoloNero.position.y;
                 if (dy >= -0.05f && dy <= altezzaMaxSopraTavoloNero)
@@ -114,6 +118,11 @@ public class RandomSpawner : MonoBehaviour
     {
         string goName = go.name;
         string lowerName = goName.ToLowerInvariant();
+
+        if (lowerName.Contains("_carousel"))
+        {
+            return false;
+        }
 
         if (cancellaAncheNomiConCapsula && (lowerName.Contains("capsul") || lowerName.Contains("capsule")))
         {

@@ -201,6 +201,53 @@ public class UR5eRobotModel : MonoBehaviour
         }
     }
 
+    public void FreezeAtCurrentPose()
+    {
+        if (!initialized && !Initialize()) return;
+
+        manualMode = false;
+
+        if (useArticulationBodies)
+        {
+            for (int i = 0; i < JointCount; i++)
+            {
+                ArticulationBody ab = articulationBodies[i];
+                if (ab == null) continue;
+
+                if (ab.jointPosition.dofCount > 0)
+                {
+                    float currentDeg = ab.jointPosition[0] * Mathf.Rad2Deg;
+                    float sign = Mathf.Approximately(articulationSigns[i], 0f) ? 1f : articulationSigns[i];
+                    angles[i] = (currentDeg - initialDriveTargets[i]) / sign;
+
+                    ArticulationDrive drive = ab.xDrive;
+                    drive.target = currentDeg;
+                    ab.xDrive = drive;
+
+                    ab.jointVelocity = new ArticulationReducedSpace(0f);
+                }
+
+                ab.linearVelocity = Vector3.zero;
+                ab.angularVelocity = Vector3.zero;
+            }
+
+            ArticulationBody[] allBodies = GetComponentsInChildren<ArticulationBody>();
+            for (int i = 0; i < allBodies.Length; i++)
+            {
+                ArticulationBody ab = allBodies[i];
+                if (ab == null) continue;
+
+                ab.linearVelocity = Vector3.zero;
+                ab.angularVelocity = Vector3.zero;
+
+                int dof = ab.jointVelocity.dofCount;
+                if (dof == 1) ab.jointVelocity = new ArticulationReducedSpace(0f);
+                else if (dof == 2) ab.jointVelocity = new ArticulationReducedSpace(0f, 0f);
+                else if (dof == 3) ab.jointVelocity = new ArticulationReducedSpace(0f, 0f, 0f);
+            }
+        }
+    }
+
     void ApplyJoint(int i)
     {
         if (useArticulationBodies)

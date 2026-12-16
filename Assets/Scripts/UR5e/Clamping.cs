@@ -92,6 +92,35 @@ public class Clamping : MonoBehaviour
         isMoving = true;
     }
 
+    public void StopGripper()
+    {
+        isMoving = false;
+
+        if (ab != null)
+        {
+            if (ab.jointPosition.dofCount > 0)
+            {
+                float actualPos = (ab.jointType == ArticulationJointType.RevoluteJoint)
+                    ? ab.jointPosition[0] * Mathf.Rad2Deg
+                    : ab.jointPosition[0];
+
+                currentTargetPos = actualPos;
+
+                ArticulationDrive drive = ab.xDrive;
+                drive.target = currentTargetPos;
+                ab.xDrive = drive;
+            }
+
+            int dof = ab.jointVelocity.dofCount;
+            if (dof == 1) ab.jointVelocity = new ArticulationReducedSpace(0f);
+            else if (dof == 2) ab.jointVelocity = new ArticulationReducedSpace(0f, 0f);
+            else if (dof == 3) ab.jointVelocity = new ArticulationReducedSpace(0f, 0f, 0f);
+
+            ab.linearVelocity = Vector3.zero;
+            ab.angularVelocity = Vector3.zero;
+        }
+    }
+
     private void CheckExistingOverlap()
     {
         if (jawCollider == null || !isMoving || state != GripperState.Closing) return;

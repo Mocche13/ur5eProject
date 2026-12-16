@@ -25,6 +25,12 @@ public class BatchPickAndPlace : MonoBehaviour
     private bool isBatchRunning = false;
     public bool IsBatchRunning => isBatchRunning;
 
+    public void ForceStopBatch()
+    {
+        StopAllCoroutines();
+        isBatchRunning = false;
+    }
+
     /// <summary>
     /// Collega questo metodo all'OnClick() del tuo bottone UI per avviare
     /// il Pick & Place automatico sul numero di capsule indicato nel TextMeshPro.
@@ -34,6 +40,12 @@ public class BatchPickAndPlace : MonoBehaviour
         if (robotProgram == null)
         {
             Debug.LogError("[BatchPickAndPlace] RobotProgram non assegnato nell'Inspector!", this);
+            return;
+        }
+
+        if (robotProgram.motion != null && robotProgram.motion.IsEmergencyStopped)
+        {
+            Debug.LogWarning("[BatchPickAndPlace] Avvio bloccato: Emergency Stop attivo. Premi Reset per riprendere.", this);
             return;
         }
 

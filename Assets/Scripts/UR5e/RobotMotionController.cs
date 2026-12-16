@@ -25,6 +25,7 @@ public class RobotMotionController : MonoBehaviour
 
     public bool IsMoving { get; private set; }
     public bool LastMoveSucceeded { get; private set; } = true;
+    public bool IsEmergencyStopped { get; private set; }
 
     private int runId; // serve a interrompere un movimento quando ne parte un altro o si chiama Stop()
 
@@ -40,6 +41,21 @@ public class RobotMotionController : MonoBehaviour
         Debug.LogError("[RobotMotionController] UR5eRobotModel mancante o non configurato.", this);
         beacon?.SetError();
         return false;
+    }
+
+    /// <summary>Attiva o disattiva l'Emergency Stop. Quando attivo, congela il robot e blocca nuovi movimenti.</summary>
+    public void SetEmergencyStop(bool active)
+    {
+        IsEmergencyStopped = active;
+        if (active)
+        {
+            runId++;
+            IsMoving = false;
+            LastMoveSucceeded = false;
+            StopAllCoroutines();
+            robot?.FreezeAtCurrentPose();
+            beacon?.SetError();
+        }
     }
 
     /// <summary>Interrompe il movimento in corso (il robot si ferma dov'è).</summary>
@@ -76,6 +92,13 @@ public class RobotMotionController : MonoBehaviour
     /// <summary>MoveJ verso una posa del TCP (posizione e rotazione in coordinate mondo).</summary>
     public IEnumerator MoveJ(Vector3 worldPos, Quaternion worldRot, float speedDeg = -1f)
     {
+        if (IsEmergencyStopped)
+        {
+            Debug.LogWarning("[RobotMotionController] Movimento bloccato: Emergency Stop attivo. Premi Reset per riprendere.", this);
+            LastMoveSucceeded = false;
+            beacon?.SetError();
+            yield break;
+        }
         if (!Ready()) { LastMoveSucceeded = false; yield break; }
 
         IKResult r = DampedLeastSquaresIK.Solve(robot, worldPos, worldRot, robot.GetAngles(), ikSettings);
@@ -95,6 +118,13 @@ public class RobotMotionController : MonoBehaviour
     /// <summary>MoveJ verso angoli di giunto precisi (gradi).</summary>
     public IEnumerator MoveJToAngles(float[] targetAnglesDeg, float speedDeg = -1f)
     {
+        if (IsEmergencyStopped)
+        {
+            Debug.LogWarning("[RobotMotionController] Movimento bloccato: Emergency Stop attivo. Premi Reset per riprendere.", this);
+            LastMoveSucceeded = false;
+            beacon?.SetError();
+            yield break;
+        }
         if (!Ready()) { LastMoveSucceeded = false; yield break; }
 
         int myId = ++runId;
@@ -119,7 +149,7 @@ public class RobotMotionController : MonoBehaviour
         float t = 0f;
         while (t < profile.Duration)
         {
-            if (myId != runId) yield break;
+            if (myId != runId || IsEmergencyStopped) yield break;
 
             t += Time.deltaTime;
             float s = profile.EvaluateNormalized(t);
@@ -129,7 +159,7 @@ public class RobotMotionController : MonoBehaviour
             yield return wait;
         }
 
-        if (myId != runId) yield break;
+        if (myId != runId || IsEmergencyStopped) yield break;
         robot.SetJointAngles(goal, false);
         Finish(myId, true);
     }
