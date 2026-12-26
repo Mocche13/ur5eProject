@@ -1,0 +1,16 @@
+PROTECTION MACHINE GUARDS — Unity 6 / URP
+========================================
+
+INSTALLAZIONE SENZA IMPORT PACKAGE
+1. Chiudi la finestra Import Unity Package vuota. Fai un backup/commit del tuo progetto.
+2. Estrai lo ZIP in una cartella temporanea. Copia l'intera cartella ProtectionMachineGuards (non lo ZIP) in Assets/PEETA/ del progetto Unity. Non copiare file in altre cartelle e non sovrascrivere una cartella omonima già esistente senza controllarla. Se PEETA non esiste, creala.
+3. Torna in Unity e aspetta che finisca la compilazione. Non usare Import Package. In caso di errori rossi in Console, mandane uno screenshot prima di tentare altro.
+4. Tools > ProtectionMachineGuards > 1 - Generate Prefab. Il modello sarà generato con le API native di Unity. Il prefab viene automaticamente selezionato al termine e salvato nella cartella Assets/PEETA/ProtectionMachineGuards/Generated/ProtectionMachineGuards.prefab. Se ripeti il comando, viene creata una nuova cartella Generated numerata per evitare sovrascritture.
+5. Trascina il prefab dalla finestra Project nella scena, senza cambiare scala. 1 unità = 1 m; recinzione alta 2 m, interassi 4.8 x 3.6 m.
+6. Se vuoi, esegui Tools > ProtectionMachineGuards > 2 - Check Prefab. Poi, solo dopo la verifica visiva, seleziona il prefab e usa 3 - Enable XR Interaction per il collegamento al tuo XRI già installato.
+
+Il generatore usa geometrie equivalenti al modello Blender: 145 mesh, 20 materiali, circa 61.646 triangoli, 38 BoxCollider, 5 comandi. Non introduce una nuova XR Origin, non cambia le impostazioni del progetto e non tocca gli script del robot. Non necessita di importare FBX o .unitypackage. I file prefab e mesh vengono scritti da Unity durante la generazione; non sono file YAML creati esternamente.
+
+Il controller contiene onStartRequested, onStopRequested, onResetAccepted, onEmergencyEngaged, onEmergencyReleased, onRunPermissionChanged e onStatusChanged. Collega i metodi del robot alla cella solo dopo aver verificato il prefab. Un reset non avvia il robot. L'apertura della porta e l'emergenza richiedono un reset distinto prima dello start. I riferimenti al robot non sono impostati perché i suoi script non sono disponibili. Si tratta soltanto di simulazione virtuale, non di funzioni di sicurezza industriali certificate.
+
+NOTA: il file ZIP e le geometrie sono stati verificati programmaticamente, ma non ho accesso a un Unity Editor per provare la compilazione nel progetto esatto. Se l'Editor segnala errori di compilazione o di generazione, fermati e manda il testo del primo errore nella Console.
