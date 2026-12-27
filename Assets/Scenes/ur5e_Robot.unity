@@ -1872,7 +1872,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!114 &141894434
 MonoBehaviour:
   m_ObjectHideFlags: 0
@@ -1981,15 +1981,15 @@ RectTransform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 141894433}
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
-  m_LocalScale: {x: 0.57000005, y: 0.57000005, z: 0.57000005}
+  m_LocalPosition: {x: 0, y: 0, z: 10000}
+  m_LocalScale: {x: 570.00006, y: 570.00006, z: 570.00006}
   m_ConstrainProportionsScale: 1
   m_Children: []
-  m_Father: {fileID: 0}
+  m_Father: {fileID: 1311185277}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
   m_AnchorMax: {x: 0.5, y: 0.5}
-  m_AnchoredPosition: {x: 0, y: 0}
+  m_AnchoredPosition: {x: 3450000, y: -1200000}
   m_SizeDelta: {x: 200, y: 50}
   m_Pivot: {x: 0.5, y: 0.5}
 --- !u!1 &152315895
@@ -2367,6 +2367,9 @@ PrefabInstance:
     - targetCorrespondingSourceObject: {fileID: 6906933448517311773, guid: 0705963ba6e97db4da0ac76715eae3d1, type: 3}
       insertIndex: -1
       addedObject: {fileID: 171713466}
+    - targetCorrespondingSourceObject: {fileID: 6906933448517311773, guid: 0705963ba6e97db4da0ac76715eae3d1, type: 3}
+      insertIndex: -1
+      addedObject: {fileID: 171713470}
   m_SourcePrefab: {fileID: 100100000, guid: 0705963ba6e97db4da0ac76715eae3d1, type: 3}
 --- !u!4 &171713458 stripped
 Transform:
@@ -2491,6 +2494,30 @@ MonoBehaviour:
   worldCanvas: {fileID: 171713462}
   staticPreview: {fileID: 171713460}
   font: {fileID: 0}
+--- !u!114 &171713470
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 171713463}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0f7e4f03a3dffe49bf7f02c3db21614, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PEETA.ProtectionMachineGuards.PMGVRHUD
+  controller: {fileID: 171713461}
+  headsetCamera: {fileID: 1374332626}
+  font: {fileID: 0}
+  overlayPanelShader: {fileID: 4800000, guid: 6efeaf274dd785944b935ec29d43c679, type: 3}
+  showOnDesktopForTesting: 1
+  alwaysOnTop: 1
+  showWhenIdle: 1
+  renderLayer: 0
+  refreshSeconds: 0.08
+  distance: 1.3
+  offset: {x: -0.65, y: 0.4}
+  width: 0.58
 --- !u!1 &178937497
 GameObject:
   m_ObjectHideFlags: 0
@@ -19174,6 +19201,7 @@ RectTransform:
   - {fileID: 543450651846031716}
   - {fileID: 1304538873}
   - {fileID: 287631750}
+  - {fileID: 141894436}
   m_Father: {fileID: 0}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
   m_AnchorMin: {x: 0.5, y: 0.5}
@@ -50059,7 +50087,6 @@ SceneRoots:
   - {fileID: 1041957839}
   - {fileID: 1236221396}
   - {fileID: 1277550333}
-  - {fileID: 141894436}
   - {fileID: 1411305902}
   - {fileID: 1762964957}
   - {fileID: 522560117}
