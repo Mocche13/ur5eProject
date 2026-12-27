@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro; // Libreria TextMeshPro per aggiornare il testo nella UI
@@ -70,6 +71,62 @@ public class DropZoneInspector : MonoBehaviour
     [TextArea(2, 4)]
     public string lastStatusMessage = "";
 
+    // Telemetria di sola lettura per il VR HUD. Nessun comando al robot.
+    public enum QualityState { Idle, InProgress, StockShortage, SinglePassed, WrongCapsule,
+        MissingCapsule, Complete, Partial, Failed, Unavailable }
+    public QualityState LastQualityState { get; private set; } = QualityState.Idle;
+    public bool SessionActive { get; private set; }
+    public int PassedAttempts { get; private set; }
+    public int FailedAttempts { get; private set; }
+    public int VerifiedAttempts => PassedAttempts + FailedAttempts;
+    public int UnavailableScans { get; private set; }
+    public int WrongCapsulesOnTable { get; private set; }
+    public string LastWrongDetails { get; private set; } = "";
+
+    private bool attemptBaselineUncertain;
+
+    private void ResetTelemetry()
+    {
+        LastQualityState = QualityState.Idle;
+        SessionActive = false;
+        attemptBaselineUncertain = false;
+        PassedAttempts = FailedAttempts = UnavailableScans = WrongCapsulesOnTable = 0;
+        LastWrongDetails = "";
+        targetClassName = "";
+        expectedTotalToDeliver = requestedByUser = deliveredCorrectSoFar = attemptCounter = 0;
+        previousNewCorrect = previousNewWrong = 0;
+        lastFinalSuccess = false;
+        initialCountsByClass.Clear();
+    }
+
+    private bool ReportUnavailable(string message)
+    {
+        UnavailableScans++;
+        LastQualityState = QualityState.Unavailable;
+        lastFinalSuccess = false;
+        UpdateStatusUI(message, errorColor);
+        Debug.LogError("[DropInspector] " + message, this);
+        return false;
+    }
+
+    // Do not mistake a failed or null camera scan for a successful scan with no capsules.
+    private bool TryCaptureCounts(out Dictionary<string,int> counts)
+    {
+        counts = null;
+        if (inspectionDetector == null) return ReportUnavailable("Controllo qualità non disponibile: inspectionDetector mancante.");
+        try
+        {
+            List<DetectedCapsule> detections = inspectionDetector.DetectCapsules();
+            if (detections == null) return ReportUnavailable("Controllo qualità non disponibile: nessuna risposta del detector.");
+            counts = CountByClass(detections);
+            return true;
+        }
+        catch (Exception ex)
+        {
+            return ReportUnavailable("Controllo qualità non disponibile: " + ex.Message);
+        }
+    }
+
     // Conteggio iniziale sul tavolo finale PRIMA che il robot parta (per gestire cicli multipli)
     private Dictionary<string, int> initialCountsByClass = new Dictionary<string, int>();
 
@@ -83,9 +140,10 @@ public class DropZoneInspector : MonoBehaviour
     /// </summary>
     public void StartInspectionSession(int expectedCountOverride = -1, int userRequestedCount = -1)
     {
+        ResetTelemetry();
         if (inspectionDetector == null || visionBatchManager == null || batchTransform == null)
         {
-            Debug.LogError("[DropInspector] Mancano uno o più riferimenti nell'Inspector!");
+            ReportUnavailable("Controllo qualità non disponibile: riferimenti mancanti.");
             return;
         }
 
@@ -102,8 +160,18 @@ public class DropZoneInspector : MonoBehaviour
         lastFinalSuccess = false;
 
         // Fotografa cosa c'è GIÀ sul tavolo finale prima di iniziare (baseline)
-        List<DetectedCapsule> initialDetections = inspectionDetector.DetectCapsules();
-        initialCountsByClass = CountByClass(initialDetections);
+        if (string.IsNullOrWhiteSpace(targetClassName))
+        {
+            ReportUnavailable("Controllo qualità non disponibile: classe target non selezionata.");
+            return;
+        }
+        if (!TryCaptureCounts(out initialCountsByClass))
+        {
+            initialCountsByClass = new Dictionary<string,int>();
+            return;
+        }
+        SessionActive = true;
+        LastQualityState = expectedTotalToDeliver < requestedByUser ? QualityState.StockShortage : QualityState.InProgress;
 
         if (expectedTotalToDeliver < requestedByUser)
         {
@@ -125,17 +193,17 @@ public class DropZoneInspector : MonoBehaviour
     /// </summary>
     public bool VerifySingleDrop()
     {
-        if (inspectionDetector == null)
-        {
-            Debug.LogError("[DropInspector] Manca il riferimento a inspectionDetector!");
-            return false;
-        }
+        if (!SessionActive)
+            return ReportUnavailable("Controllo qualità non disponibile: baseline non acquisita.");
 
         attemptCounter++;
 
-        // Scansiona il tavolo finale adesso
-        List<DetectedCapsule> currentDetections = inspectionDetector.DetectCapsules();
-        Dictionary<string, int> currentCounts = CountByClass(currentDetections);
+        // Scansiona il tavolo finale adesso (una sola scansione).
+        if (!TryCaptureCounts(out var currentCounts))
+        {
+            attemptBaselineUncertain = true;
+            return false;
+        }
 
         // Calcola quante nuove capsule GIUSTE e quante nuove capsule SBAGLIATE ci sono rispetto all'inizio
         int totalNewCorrect = GetNewCountForClass(currentCounts, targetClassName);
@@ -147,12 +215,24 @@ public class DropZoneInspector : MonoBehaviour
 
         // Aggiorna lo stato salvato per il prossimo tentativo
         deliveredCorrectSoFar = totalNewCorrect;
+        WrongCapsulesOnTable = totalNewWrong;
+        LastWrongDetails = wrongDetails;
         previousNewCorrect = totalNewCorrect;
         previousNewWrong = totalNewWrong;
+
+        // Se una scansione precedente era indisponibile, il delta può comprendere più
+        // rilasci. Aggiorna i totali reali, ma non attribuire un esito inventato al singolo.
+        if (attemptBaselineUncertain)
+        {
+            attemptBaselineUncertain = false;
+            return ReportUnavailable("Verifica del singolo rilascio non conclusiva dopo una scansione mancante. Totali aggiornati.");
+        }
 
         // Valuta l'esito di questo singolo tentativo
         if (deltaCorrect >= 1 && deltaWrong == 0)
         {
+            PassedAttempts++;
+            LastQualityState = QualityState.SinglePassed;
             string msg = $"Tentativo #{attemptCounter} riuscito ({deliveredCorrectSoFar}/{expectedTotalToDeliver} '{targetClassName}').";
             UpdateStatusUI(msg, successColor);
             Debug.Log($"[DropInspector] ✅ {msg}");
@@ -160,6 +240,8 @@ public class DropZoneInspector : MonoBehaviour
         }
         else if (deltaWrong > 0)
         {
+            FailedAttempts++;
+            LastQualityState = QualityState.WrongCapsule;
             string msg = $"Tentativo #{attemptCounter} ERRORE: rilevata capsula sbagliata ({wrongDetails})!";
             UpdateStatusUI(msg, errorColor);
             Debug.LogWarning($"[DropInspector] ❌ {msg}");
@@ -167,6 +249,8 @@ public class DropZoneInspector : MonoBehaviour
         }
         else
         {
+            FailedAttempts++;
+            LastQualityState = QualityState.MissingCapsule;
             string msg = $"Tentativo #{attemptCounter} fallito: nessuna nuova '{targetClassName}' rilevata.";
             UpdateStatusUI(msg, errorColor);
             Debug.LogWarning($"[DropInspector] ❌ {msg}");
@@ -181,25 +265,25 @@ public class DropZoneInspector : MonoBehaviour
     /// </summary>
     public bool VerifyFinalResult()
     {
-        if (inspectionDetector == null)
-        {
-            Debug.LogError("[DropInspector] Manca il riferimento a inspectionDetector!");
-            return false;
-        }
+        if (!SessionActive)
+            return ReportUnavailable("Controllo qualità finale non disponibile: baseline non acquisita.");
 
-        // Scansione finale del tavolo di rilascio
-        List<DetectedCapsule> finalDetections = inspectionDetector.DetectCapsules();
-        Dictionary<string, int> finalCounts = CountByClass(finalDetections);
+        // Scansione finale del tavolo di rilascio (una sola scansione).
+        SessionActive = false;
+        if (!TryCaptureCounts(out var finalCounts)) return false;
 
         int finalNewCorrect = GetNewCountForClass(finalCounts, targetClassName);
         int finalNewWrong = GetTotalNewWrongCapsules(finalCounts, out string wrongDetails);
 
         deliveredCorrectSoFar = finalNewCorrect;
+        WrongCapsulesOnTable = finalNewWrong;
+        LastWrongDetails = wrongDetails;
 
         // Verifica finale: controlla che siano arrivate tutte quelle disponibili e zero errate
         if (finalNewCorrect == expectedTotalToDeliver && finalNewWrong == 0)
         {
             lastFinalSuccess = true;
+            LastQualityState = expectedTotalToDeliver < requestedByUser ? QualityState.Partial : QualityState.Complete;
 
             if (expectedTotalToDeliver < requestedByUser)
             {
@@ -221,6 +305,7 @@ public class DropZoneInspector : MonoBehaviour
         {
             // Caso 3: errore reale (qualche capsula persa/caduta o classe sbagliata)
             lastFinalSuccess = false;
+            LastQualityState = QualityState.Failed;
             string reason = $"disponibili {expectedTotalToDeliver} '{targetClassName}' (richieste {requestedByUser}), consegnate {finalNewCorrect}";
             if (finalNewWrong > 0)
             {

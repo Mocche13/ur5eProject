@@ -1,0 +1,125 @@
+P.E.E.T.A. | INDUSTRIAL ENVIRONMENT — REVISIONE 2
+Unity 6 • Universal Render Pipeline • VR/XR
+Pacchetto indipendente da ProtectionMachineGuards e da PEETAQualityControl.
+
+AGGIORNAMENTO DELLA VERSIONE PRECEDENTE
+Se hai già installato il pacchetto, copia Art, Editor e LEGGIMI.txt nella
+STESSA cartella PEETAIndustrialEnvironment esistente in Assets/Prefabs
+(o dove l'hai installata), sovrascrivendo i file omonimi. Non installare
+una seconda copia dell'Editor e non cancellare Generated, né i file .meta.
+Aspetta la compilazione. Seleziona ProtectionMachineGuards nella Hierarchy
+ed esegui Tools > PEETA Industrial Environment > 5 - Update pedestrian route.
+Questo comando genera i due moduli aggiuntivi e sostituisce solo i vecchi
+moduli pedonali generati, lasciando invariato il resto del layout.
+Il percorso è raggruppato sotto PedestrianRoute, con istanze modificabili.
+Se avevi disaccoppiato/rinominato vecchi moduli manualmente, rimuovili
+manualmente solo dopo avere verificato il nuovo percorso.
+Se non avevi ancora generato alcun layout, usa direttamente il comando 3.
+
+ALLINEARE IL PERCORSO ALL'INGRESSO REALE
+L'inizio automatico è una stima geometrica: la posizione esatta della
+porta della control room non si può dedurre sempre dal pavimento.
+Per far coincidere il tracciato con la soglia reale, in Hierarchy crea
+un GameObject vuoto chiamato esattamente PEETA_WalkwayEntry, posizionalo
+al centro della soglia sul lato PRODUZIONE (vicino al lato posteriore
+sinistro della cella). Deve esserci un solo oggetto con questo nome.
+Non inserirlo dentro PedestrianRoute o il gruppo di layout generato.
+Poi seleziona nuovamente ProtectionMachineGuards e usa il punto 5
+(oppure il punto 3 se il layout non esiste ancora).
+Il percorso usa la coordinata X di questo riferimento e la posizione Z,
+limitata ai bounds del pavimento. Se le dimensioni sono insufficienti,
+la corsia preesistente viene conservata e compare un avviso in Console.
+Il riferimento non richiede collider o script.
+Il percorso è puramente grafico, non modifica dove si può teletrasportare.
+Controlla che l'ingresso, il raggio di apertura della porta e gli arredi
+siano effettivamente liberi; il generatore non misura tutti gli ostacoli.
+
+INSTALLAZIONE
+1. Chiudi Play Mode e salva la scena.
+2. Estrai PEETAIndustrialEnvironment.zip. Copia SOLTANTO la cartella
+   PEETAIndustrialEnvironment (con Art, Editor e questo file) in Assets/Prefabs/.
+   Non utilizzare Import Package: questo è uno ZIP, non un .unitypackage.
+3. Torna in Unity e aspetta la compilazione. In assenza di errori C#,
+   trovi Tools > PEETA Industrial Environment.
+4. Esegui "1 - Generate modular prefabs": genera veri prefab Unity, mesh e
+   materiali URP nella sottocartella Generated. Non riscrive quelli esistenti.
+5. Se vuoi sostituire l'aspetto del pavimento, seleziona nella Hierarchy
+   Pavimento_Produzione e usa "2 - Apply epoxy to selected floor". Conferma.
+   Cambia SOLO il materiale del MeshRenderer selezionato. Nessuna modifica
+   a mesh, UV, transform Scale 100, collider o Teleportation Anchor.
+   Puoi annullare con Ctrl+Z (oppure riassegnare il vecchio materiale).
+6. Seleziona l'istanza ProtectionMachineGuards della scena (NON il prefab in
+   Project, né le vecchie Protezioni) e usa "3 - Place suggested cell layout".
+   Cerca Pavimento_Produzione nello stesso scene e gli ancoraggi della
+   recinzione (montanti ai quattro angoli, porta e HMI).
+   Se trova più di un pavimento, seleziona insieme ProtectionMachineGuards
+   e Pavimento_Produzione con Ctrl nella Hierarchy, poi ripeti l'operazione.
+7. Si crea PEETAIndustrialEnvironment_Layout accanto alla recinzione.
+   Espandi il gruppo e regola posizione, rotazione e dimensioni delle singole
+   istanze. Controlla in Scene View il vero ingresso del laboratorio, il
+   movimento della porta, il passaggio e lo spazio davanti all'HMI.
+8. Salva la scena. Se vuoi annullare il posizionamento automatico, Ctrl+Z
+   o elimina il solo gruppo PEETAIndustrialEnvironment_Layout.
+   Non elimina i prefab generati, che puoi riutilizzare.
+
+COME FUNZIONA IL LAYOUT
+- Misura i limiti reali del MeshRenderer del pavimento, e deriva l'ingombro
+  orizzontale dai montanti della recinzione. Riferimento: cella 4,8 x 3,6 m,
+  altezza 2 m. Non assume che lo Scale 100 sia una dimensione in metri.
+- Linee gialle lungo il perimetro, interrotte presso la porta.
+- Zona KEEP CLEAR davanti alla porta, zona operatore davanti al monitor
+  HMI. Corsia verde a U, larga 1,10 m: parte dalla soglia stimata della
+  control room, passa a sinistra della recinzione, gira a destra fuori
+  dalla zona KEEP CLEAR e poi si dirige verso la postazione HMI.
+- Quadro elettrico lato destro; se non entra va posizionato manualmente,
+  senza occupare il percorso pedonale a sinistra.
+- Canaline posizionate accanto al lato della cella, non sul percorso.
+- Targhetta e cartelli all'esterno della recinzione, senza parent alla porta.
+- Gli oggetti che eccedono i limiti del pavimento vengono saltati, con
+  avviso in Console. Il layout è indicativo: non rileva tutti gli ostacoli
+  (ad esempio muri interni, finestre, armadi, arredi, ingresso reale).
+- Le posizioni sono istanze modificabili, non sono una nuova versione del
+  prefab ProtectionMachineGuards. Se sposti la recinzione dopo la
+  generazione, sposta il layout oppure rigeneralo dopo aver eliminato il
+  solo gruppo di layout.
+
+PREFAB MODULARI (Generated/Prefabs)
+Menu 4 apre la cartella; trascina i prefab nella scena.
+  FloorLine_Yellow_1m          linea da 8 cm x 1 m
+  Walkway_1p10x2m              corsia 1,10 x 2 m
+  Walkway_Corner90_1p10m        curva, 1,10 x 1,10 m; raccordo -X verso +Z
+  Walkway_Connector_1p10x1m     raccordo rettilineo senza pittogramma
+  OperatorZone_1p10x1m         stazionamento 1,10 x 1 m
+  DoorKeepClear_1p20x1p25m      area 1,20 x 1,25 m
+  Sign_AutomaticRobot          cartello 36 x 27 cm
+  Sign_Authorized              cartello 32 x 24 cm
+  Sign_Electrical              cartello 28 x 21 cm
+  Nameplate_PEETA              targa 90 x 24 cm
+  ElectricalCabinet_EC01       quadro 82 x 40 cm, H 1,86 m (corpo)
+  CableTray_Open_1m            passerella con cavi e staffe, 1 m
+  CableDuct_Closed_1m          canalina con coperchio, 1 m
+  CableRiser_0p6m              tratto verticale, 60 cm
+  CableDuct_Elbow90            giunzione angolare a 90 gradi
+
+Pavimento: texture e normal map epoxy seamless, materiali URP. Il materiale
+specifico della scena è una copia creata per l'oggetto Pavimento_Produzione.
+Puoi regolare Base Map tiling, Smoothness, Normal Map scale nell'Inspector.
+Le texture sono originali e già incluse.
+
+Moduli pavimento: pivot al centro; +Z nella direzione della freccia.
+Impostare circa 4 mm sopra la superficie. Segnaletica priva di collider, in
+modo da lasciare invariata l'interazione XR e il teletrasporto.
+Quadro: pivot a pavimento, fronte -Z (come HMI), collider semplice sul corpo;
+la maniglia/lo sportello sono dettagli decorativi, non interattivi. Canaline:
+pivot al centro del tratto (lunghezza lungo Z), tratti orizzontali vicino al
+pavimento; girare con Y=90 per orientarli lungo X. I modelli e le texture sono
+pensati per un ambiente virtuale e NON sono dispositivi di sicurezza certificati.
+
+NOTE
+Non tocca gli script robot, la porta, l'HMI, le interfacce VR, né le due
+telecamere. Non aggiunge componenti di interazione XR all'impianto.
+Nessuna dipendenza da PMGRobotBridge, DropZoneInspector, TextMeshPro o XRI.
+Generato per Unity 6 URP; non eseguito in Unity Editor in questo ambiente.
+Dopo la generazione verifica visivamente la disposizione e prova Play Mode/VR.
+I file nella cartella Preview dello ZIP illustrano la proposta, non sono
+screenshot dell'effettiva scena Unity e non devono essere copiati in Assets.

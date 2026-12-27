@@ -32,12 +32,20 @@ namespace PEETA.ProtectionMachineGuards
         [Range(0,31)] public int renderLayer = 0;
         [Range(.01f,.5f)] public float refreshSeconds = .08f;
 
+        [Header("Quality control - same HUD, read only")]
+        public bool showQualityControl = true;
+        [Tooltip("Leave false to expand only during order preparation, a batch or its final result.")]
+        public bool showQualityWhenIdle = false;
+
         [Header("Comfortable head-relative placement (metres)")]
         [Min(.5f)] public float distance = 1.3f;
         public Vector2 offset = new Vector2(-.29f,.25f);
         [Range(.25f,.85f)] public float width = .58f;
 
-        private const float DesignWidth=800f, DesignHeight=264f, BarWidth=752f;
+        private const float DesignWidth=800f, DesignHeight=264f, ExpandedHeight=432f, BarWidth=752f;
+        private float layoutHeight=DesignHeight;
+        private GameObject qualityPanel;
+        private TextMeshProUGUI qcState, qcChecked, qcPassed, qcFailed, qcDetail, qcMessage;
         private static readonly Color32 Green=new Color32(93,220,150,255);
         private static readonly Color32 Amber=new Color32(255,195,70,255);
         private static readonly Color32 Red=new Color32(255,110,104,255);
@@ -158,10 +166,118 @@ namespace PEETA.ProtectionMachineGuards
             progressFill=Block(root,"ProgressFill",24,194,BarWidth,7,Green);
             fillRect=progressFill.rectTransform;
             messageText=Label(root,"OperatorMessage","",24,209,752,45,24,Cyan,false,false);
+            BuildQualityPanel();
+            SetQualityExpanded(false);
             SetProgress(0f);
             BindCamera(view);
             ApplyPlacement();
             Refresh();
+        }
+
+        private void BuildQualityPanel()
+        {
+            var r=Rect(root,"QualityControl",0,DesignHeight,DesignWidth,ExpandedHeight-DesignHeight);
+            qualityPanel=r.gameObject;
+            Block(r,"QCBackground",12,0,776,156,new Color32(15,28,38,235));
+            Block(r,"QCDivider",24,2,752,2,new Color32(75,109,126,230));
+            Label(r,"QCHeading","QUALITY CONTROL",24,10,360,29,25,Muted,false,true);
+            qcState=Label(r,"QCState","WAITING",392,10,384,29,25,Cyan,true,true);
+            Label(r,"CheckedLabel","CHECKED",24,43,235,23,20,Muted,false,false);
+            Label(r,"PassedLabel","PASSED",278,43,235,23,20,Muted,false,false);
+            Label(r,"FailedLabel","FAILED",532,43,244,23,20,Muted,false,false);
+            qcChecked=Label(r,"Checked","0",24,65,235,36,32,TextColor,false,true);
+            qcPassed=Label(r,"Passed","0",278,65,235,36,32,Green,false,true);
+            qcFailed=Label(r,"Failed","0",532,65,244,36,32,Red,false,true);
+            qcDetail=Label(r,"Deliveries","DELIVERED --",24,101,752,24,20,Muted,false,false);
+            qcMessage=Label(r,"QCMessage","WAITING FOR INSPECTION",24,127,752,27,23,Cyan,false,true);
+        }
+
+        private void SetQualityExpanded(bool expand)
+        {
+            layoutHeight=expand?ExpandedHeight:DesignHeight;
+            root.sizeDelta=new Vector2(DesignWidth,layoutHeight);
+            background.rectTransform.sizeDelta=new Vector2(DesignWidth,layoutHeight);
+            stripe.rectTransform.sizeDelta=new Vector2(6f,layoutHeight);
+            if(qualityPanel.activeSelf!=expand) qualityPanel.SetActive(expand);
+            if(boundCamera) ApplyPlacement();
+        }
+
+        /// <summary>Reads actual DropZoneInspector telemetry, never performs an additional camera scan.</summary>
+        private void RefreshQuality(PMGRobotBridge bridge)
+        {
+            var batch=bridge?bridge.batchPickAndPlace:null;
+            bool pending=bridge && bridge.IsPreparing;
+            bool knownOrder=batch && batch.RequestedCount>0;
+            bool expand=showQualityControl && (showQualityWhenIdle || pending || knownOrder);
+            SetQualityExpanded(expand);
+            if(!expand) return;
+            var qc=batch?batch.dropZoneInspector:null;
+            string state="WAITING", detail="DELIVERED --", message="WAITING FOR INSPECTION";
+            int checkedCount=0, passed=0, failed=0;
+            Color32 color=Cyan;
+            if(!qc)
+            {
+                state="UNAVAILABLE"; message="INSPECTION DETECTOR NOT LINKED"; color=Amber;
+            }
+            else if(pending || !knownOrder || (batch && batch.BatchStage=="START WARNING"))
+            {
+                // A new order must not show the previous order's cached result.
+                state="WAITING"; message=pending?"PREPARING NEW ORDER":"WAITING FOR FIRST INSPECTION"; color=Cyan;
+            }
+            else
+            {
+                checkedCount=qc.VerifiedAttempts;
+                passed=qc.PassedAttempts;
+                failed=qc.FailedAttempts;
+                detail="DELIVERED "+qc.deliveredCorrectSoFar+" / "+qc.expectedTotalToDeliver+
+                    "   |   WRONG "+qc.WrongCapsulesOnTable;
+                if(qc.UnavailableScans>0) detail+="   |   N/A "+qc.UnavailableScans;
+
+                // STOP/E-STOP terminates the batch; a pause holds the same inspection data.
+                bool finalResult=qc.LastQualityState==DropZoneInspector.QualityState.Complete ||
+                    qc.LastQualityState==DropZoneInspector.QualityState.Partial ||
+                    qc.LastQualityState==DropZoneInspector.QualityState.Failed ||
+                    (qc.LastQualityState==DropZoneInspector.QualityState.Unavailable && !qc.SessionActive);
+                bool stopped=batch && (batch.BatchStage=="STOPPED" || batch.BatchStage=="FAULT") && !finalResult;
+                if(stopped)
+                {
+                    state="INTERRUPTED"; message="BATCH ENDED BEFORE FINAL INSPECTION"; color=Amber;
+                }
+                else switch(qc.LastQualityState)
+                {
+                    case DropZoneInspector.QualityState.InProgress:
+                        state="IN PROGRESS"; message="WAITING FOR FIRST DROP"; color=Cyan; break;
+                    case DropZoneInspector.QualityState.StockShortage:
+                        state="STOCK SHORTAGE"; message="AVAILABLE "+qc.expectedTotalToDeliver+" / REQUESTED "+qc.requestedByUser; color=Amber; break;
+                    case DropZoneInspector.QualityState.SinglePassed:
+                        state="PASS"; message="CHECK #"+qc.attemptCounter+" - TARGET CONFIRMED"; color=Green; break;
+                    case DropZoneInspector.QualityState.WrongCapsule:
+                        state="FAIL"; message="CHECK #"+qc.attemptCounter+" - WRONG CAPSULE: "+qc.LastWrongDetails; color=Red; break;
+                    case DropZoneInspector.QualityState.MissingCapsule:
+                        state="FAIL"; message="CHECK #"+qc.attemptCounter+" - NO NEW TARGET DETECTED"; color=Red; break;
+                    case DropZoneInspector.QualityState.Complete:
+                        state="FINAL PASS"; message="ORDER VERIFIED - "+qc.deliveredCorrectSoFar+" / "+qc.requestedByUser+" DELIVERED"; color=Green; break;
+                    case DropZoneInspector.QualityState.Partial:
+                        state="PARTIAL"; message="AVAILABLE STOCK DELIVERED - REQUESTED "+qc.requestedByUser; color=Amber; break;
+                    case DropZoneInspector.QualityState.Failed:
+                        state="FINAL FAIL"; message=qc.WrongCapsulesOnTable>0?"WRONG CAPSULES: "+qc.LastWrongDetails:"FINAL QUANTITY MISMATCH"; color=Red; break;
+                    case DropZoneInspector.QualityState.Unavailable:
+                        state="UNAVAILABLE"; message="INSPECTION INCONCLUSIVE - CHECK DETECTOR"; color=Red; break;
+                }
+                // Persist a critical QC indication if wrong capsules are still detected, even if a later
+                // individual release was successful. This is informational; robot safety status is separate.
+                if(!stopped && qc.SessionActive && qc.WrongCapsulesOnTable>0 && state=="PASS")
+                { state="WRONG ON TABLE"; message="VERIFY WRONG CAPSULES: "+qc.LastWrongDetails; color=Red; }
+                if(controller && controller.DoorHold && qc.SessionActive && state!="FAIL" &&
+                    state!="UNAVAILABLE" && state!="WRONG ON TABLE")
+                { state="PAUSED"; message="INSPECTION HELD WITH CURRENT BATCH"; color=Amber; }
+            }
+            Put(qcState,state); qcState.color=color;
+            Put(qcChecked,checkedCount.ToString());
+            Put(qcPassed,passed.ToString());
+            Put(qcFailed,failed.ToString());
+            Put(qcDetail,detail);
+            Put(qcMessage,message); qcMessage.color=color;
         }
 
         private void BuildMaterials()
@@ -198,9 +314,12 @@ namespace PEETA.ProtectionMachineGuards
 
         private void ApplyPlacement()
         {
-            root.localPosition=new Vector3(offset.x,offset.y,Mathf.Max(.5f,distance));
+            // Keep the upper edge and original rows of the existing HUD at their original position.
+            float scale=Mathf.Max(.1f,width)/DesignWidth;
+            float y=offset.y-(layoutHeight-DesignHeight)*scale*.5f;
+            root.localPosition=new Vector3(offset.x,y,Mathf.Max(.5f,distance));
             root.localRotation=Quaternion.identity;
-            root.localScale=Vector3.one*(Mathf.Max(.1f,width)/DesignWidth);
+            root.localScale=Vector3.one*scale;
         }
 
         private RectTransform Rect(RectTransform parent,string name,float x,float y,float w,float h)
@@ -277,6 +396,7 @@ namespace PEETA.ProtectionMachineGuards
                 Put(progressText,"BATCH --");
                 Put(messageText,"CHECK CELL CONTROLLER");
                 SetProgress(0f);
+                RefreshQuality(null);
                 return;
             }
 
@@ -363,6 +483,7 @@ namespace PEETA.ProtectionMachineGuards
                 else message="SELECT CAPSULE AND QUANTITY";
             }
             Put(messageText,message);
+            RefreshQuality(bridge);
         }
 
         private void OnDisable(){ SetHUDVisible(false); }
