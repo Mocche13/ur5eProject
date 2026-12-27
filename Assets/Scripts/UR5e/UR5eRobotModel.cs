@@ -46,6 +46,30 @@ public class UR5eRobotModel : MonoBehaviour
     bool initialized;
 
     public bool IsReady => initialized;
+    public bool IsGuardPoseHeld { get; private set; }
+
+    // Keep the captured joint-drive targets while the VR environment and physics remain running.
+    public bool BeginGuardPoseHold()
+    {
+        if (IsGuardPoseHeld) return true;
+        if (!Initialize()) return false;
+        FreezeAtCurrentPose();
+        IsGuardPoseHeld = true;
+        return true;
+    }
+    public void EndGuardPoseHold() { IsGuardPoseHeld = false; }
+    private void FixedUpdate()
+    {
+        if (!IsGuardPoseHeld || !initialized || !useArticulationBodies) return;
+        for (int i=0;i<JointCount;i++)
+        {
+            ArticulationBody ab=articulationBodies[i];
+            if (!ab) continue;
+            ApplyJoint(i);
+            if (ab.jointVelocity.dofCount==1) ab.jointVelocity=new ArticulationReducedSpace(0f);
+            ab.linearVelocity=Vector3.zero; ab.angularVelocity=Vector3.zero;
+        }
+    }
 
     void Awake()
     {
@@ -54,7 +78,7 @@ public class UR5eRobotModel : MonoBehaviour
 
     void Update()
     {
-        if (manualMode && initialized && manualAnglesDeg != null && manualAnglesDeg.Length == JointCount)
+        if (!IsGuardPoseHeld && manualMode && initialized && manualAnglesDeg != null && manualAnglesDeg.Length == JointCount)
             SetJointAngles(manualAnglesDeg, true);
     }
 
@@ -189,6 +213,7 @@ public class UR5eRobotModel : MonoBehaviour
 
     public void SetJointAngles(float[] anglesDeg, bool clampToLimits = true)
     {
+        if (IsGuardPoseHeld) return;
         if (!initialized && !Initialize()) return;
         if (anglesDeg == null || anglesDeg.Length < JointCount) return;
 

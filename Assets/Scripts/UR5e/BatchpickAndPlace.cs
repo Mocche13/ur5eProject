@@ -2,138 +2,92 @@ using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
 using TMPro;
+using PEETA.ProtectionMachineGuards;
 
 public class BatchPickAndPlace : MonoBehaviour
 {
     [Header("Riferimenti")]
-    [Tooltip("Trascina qui il robot che ha lo script RobotProgram.")]
     public RobotProgram robotProgram;
-
-    [Tooltip("Trascina qui il testo TextMeshPro che contiene il numero di operazioni da eseguire.")]
     public TMP_Text quantityText;
-
-    [Tooltip("Trascina qui InspectionVisionSystem (che ha lo script DropZoneInspector).")]
     public DropZoneInspector dropZoneInspector;
-
     [Header("Impostazioni Sequenza")]
-    [Tooltip("Pausa in secondi tra un ciclo di Pick & Place e il successivo.")]
-    public float delayBetweenItems = 0.5f;
-
-    [Tooltip("Secondi di attesa prima dello scatto di controllo qualità (imposta a 0 quando il robot tornerà già in posizione neutra).")]
-    public float inspectionDelay = 1.5f;
-
-    private bool isBatchRunning = false;
-    public bool IsBatchRunning => isBatchRunning;
-
+    public float delayBetweenItems=.5f;
+    public float inspectionDelay=1.5f;
+    private bool isBatchRunning;
+    public bool IsBatchRunning=>isBatchRunning;
+    public int RequestedCount{get;private set;}
+    public int PlannedCount{get;private set;}
+    public int CompletedCount{get;private set;}
+    public int CurrentItemNumber{get;private set;}
+    public bool LastBatchSucceeded{get;private set;}
+    public string BatchStage{get;private set;}="IDLE";
+    private RobotMotionController Motion=>robotProgram?robotProgram.motion:null;
     public void ForceStopBatch()
     {
-        StopAllCoroutines();
-        isBatchRunning = false;
+        StopAllCoroutines();isBatchRunning=false;LastBatchSucceeded=false;BatchStage="STOPPED";
     }
-
-    /// <summary>
-    /// Collega questo metodo all'OnClick() del tuo bottone UI per avviare
-    /// il Pick & Place automatico sul numero di capsule indicato nel TextMeshPro.
-    /// </summary>
-    public void StartBatchPickAndPlace()
+    public void ResetBatchProgress()
     {
-        if (robotProgram == null)
-        {
-            Debug.LogError("[BatchPickAndPlace] RobotProgram non assegnato nell'Inspector!", this);
-            return;
-        }
-
-        if (robotProgram.motion != null && robotProgram.motion.IsEmergencyStopped)
-        {
-            Debug.LogWarning("[BatchPickAndPlace] Avvio bloccato: Emergency Stop attivo. Premi Reset per riprendere.", this);
-            return;
-        }
-
-        if (isBatchRunning || robotProgram.IsRunning)
-        {
-            Debug.LogWarning("[BatchPickAndPlace] Un ciclo è già in esecuzione.", this);
-            return;
-        }
-
-        if (transform.childCount == 0)
-        {
-            Debug.LogWarning("[BatchPickAndPlace] Nessun oggetto figlio trovato dentro " + gameObject.name, this);
-            return;
-        }
-
-        // Legge il numero dal componente TextMeshPro
-        int requestedCount = 0;
-        if (quantityText != null)
-        {
-            int.TryParse(quantityText.text.Trim(), out requestedCount);
-        }
-
-        // Se il valore letto è <= 0, non avvia nulla
-        if (requestedCount <= 0) return;
-
-        StartCoroutine(BatchRoutine(requestedCount));
+        if(isBatchRunning)return; RequestedCount=PlannedCount=CompletedCount=CurrentItemNumber=0;
+        BatchStage="IDLE";LastBatchSucceeded=false;
     }
-
-    private IEnumerator BatchRoutine(int maxItemsToProcess)
+    public void StartBatchPickAndPlace(){TryStartBatchPickAndPlace();}
+    public bool TryStartBatchPickAndPlace()
     {
-        isBatchRunning = true;
-
-        // 1. Raccoglie i figli attivi fino al massimo richiesto dall'utente
-        // (se requestedCount supera i figli disponibili, si ferma silenziosamente ai figli presenti)
-        List<Transform> itemsToPick = new List<Transform>();
-        for (int i = 0; i < transform.childCount && itemsToPick.Count < maxItemsToProcess; i++)
+        if(!robotProgram||!Motion){Debug.LogError("[BatchPickAndPlace] RobotProgram/Motion missing.",this);return false;}
+        if(Motion.BlocksNewMotion||!PEETACellController.ExternalStartPermitted){Debug.LogWarning("[BatchPickAndPlace] Start blocked by guard/emergency.",this);return false;}
+        if(isBatchRunning||robotProgram.IsRunning||Motion.HasActiveMove){Debug.LogWarning("[BatchPickAndPlace] Cycle already active.",this);return false;}
+        int requested=0;if(quantityText)int.TryParse(quantityText.text.Trim(),out requested);
+        if(requested<=0||transform.childCount==0){Debug.LogWarning("[BatchPickAndPlace] No quantity/targets.",this);return false;}
+        var items=new List<Transform>();
+        for(int i=0;i<transform.childCount&&items.Count<requested;i++)
+        {Transform c=transform.GetChild(i);if(c.gameObject.activeInHierarchy)items.Add(c);}
+        if(items.Count==0)return false;
+        RequestedCount=requested;PlannedCount=items.Count;CompletedCount=CurrentItemNumber=0;
+        LastBatchSucceeded=false;isBatchRunning=true;BatchStage="START WARNING";
+        // The list and the loop index remain in this coroutine across door holds.
+        StartCoroutine(BatchRoutine(items,requested));return true;
+    }
+    private IEnumerator BatchRoutine(List<Transform> items,int requested)
+    {
+        try
         {
-            Transform child = transform.GetChild(i);
-            if (child.gameObject.activeInHierarchy)
+            if(PEETACellController.Active)
             {
-                itemsToPick.Add(child);
+                float warning=PEETACellController.Active.PlayNewCycleWarning();
+                yield return Motion.GuardDelay(warning);
             }
-        }
-
-        // 1b. Avvia la sessione passando (capsule disponibili trovate, capsule richieste dall'utente)
-        if (dropZoneInspector != null && itemsToPick.Count > 0)
-        {
-            dropZoneInspector.StartInspectionSession(itemsToPick.Count, maxItemsToProcess);
-        }
-
-        // 2. Esegue il ciclo Pick & Place per ogni oggetto selezionato
-        for (int i = 0; i < itemsToPick.Count; i++)
-        {
-            Transform currentItem = itemsToPick[i];
-            if (currentItem == null) continue;
-
-            robotProgram.liveTarget = currentItem;
-            robotProgram.RunPickAndPlace();
-
-            yield return null;
-
-            while (robotProgram.IsRunning)
+            while(Motion.IsGuardPaused&&!Motion.IsEmergencyStopped)yield return null;
+            if(Motion.IsEmergencyStopped)yield break;
+            if(dropZoneInspector)dropZoneInspector.StartInspectionSession(items.Count,requested);
+            for(int i=0;i<items.Count;i++)
             {
-                yield return null;
-            }
-
-            // 2b. Controllo qualità sul singolo rilascio appena completato
-            if (dropZoneInspector != null)
-            {
-                if (inspectionDelay > 0f)
+                while(Motion.IsGuardPaused&&!Motion.IsEmergencyStopped)yield return null;
+                if(Motion.IsEmergencyStopped)yield break;
+                Transform item=items[i];if(!item){Debug.LogWarning("[BatchPickAndPlace] Saved target no longer exists.",this);continue;}
+                CurrentItemNumber=i+1;BatchStage="PICK & PLACE";
+                robotProgram.liveTarget=item;
+                if(!robotProgram.TryRunPickAndPlaceFromBatch()){BatchStage="FAULT";robotProgram.beacon?.SetError();yield break;}
+                while((robotProgram.IsRunning||Motion.IsGuardPaused)&&!Motion.IsEmergencyStopped)yield return null;
+                if(Motion.IsEmergencyStopped||!robotProgram.LastCycleSucceeded){BatchStage="FAULT";yield break;}
+                // Quality check and completed counter must never advance while held.
+                if(dropZoneInspector)
                 {
-                    yield return new WaitForSeconds(inspectionDelay);
+                    BatchStage="QUALITY CHECK";
+                    if(inspectionDelay>0f)yield return Motion.GuardDelay(inspectionDelay);
+                    while(Motion.IsGuardPaused&&!Motion.IsEmergencyStopped)yield return null;
+                    if(Motion.IsEmergencyStopped)yield break;
+                    dropZoneInspector.VerifySingleDrop();
                 }
-                dropZoneInspector.VerifySingleDrop();
+                CompletedCount++;
+                if(delayBetweenItems>0f&&i<items.Count-1){BatchStage="INTER-ITEM WAIT";yield return Motion.GuardDelay(delayBetweenItems);}
             }
-
-            if (delayBetweenItems > 0f && i < itemsToPick.Count - 1)
-            {
-                yield return new WaitForSeconds(delayBetweenItems);
-            }
+            while(Motion.IsGuardPaused&&!Motion.IsEmergencyStopped)yield return null;
+            if(Motion.IsEmergencyStopped)yield break;
+            if(dropZoneInspector)dropZoneInspector.VerifyFinalResult();
+            LastBatchSucceeded=CompletedCount==PlannedCount;BatchStage=LastBatchSucceeded?"COMPLETE":"FAULT";
+            if(!LastBatchSucceeded) robotProgram.beacon?.SetError();
         }
-
-        // 3. Verifica finale complessiva (tipo e numero totale consegnato)
-        if (dropZoneInspector != null && itemsToPick.Count > 0)
-        {
-            dropZoneInspector.VerifyFinalResult();
-        }
-
-        isBatchRunning = false;
+        finally {isBatchRunning=false;}
     }
 }

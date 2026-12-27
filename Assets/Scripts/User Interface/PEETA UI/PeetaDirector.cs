@@ -1,3 +1,4 @@
+using PEETA.ProtectionMachineGuards;
 using System;
 using System.Collections;
 using System.Collections.Generic;
@@ -38,14 +39,25 @@ public class PeetaDirector : MonoBehaviour
     public AudioClip clipKeypadPrompt, clipSelectedPrefix, clipSelectedSingular, clipSelectedPlural;
     public bool IsSpeaking => isSpeaking;
     public bool IsLaunching { get; private set; }
+    private bool DoorPaused => PEETACellController.Active && PEETACellController.Active.DoorHold;
+    private bool OrderLocked => !PEETACellController.ExternalStartPermitted || (catalogUI && (catalogUI.GuardLocked || catalogUI.CycleBusy));
+    public void CancelRobotLaunch()
+    {
+        if (!IsLaunching) return;
+        IsLaunching = false;
+        if (currentSpeechCoroutine != null) StopCoroutine(currentSpeechCoroutine);
+        currentSpeechCoroutine = null;
+        if (peetaVoiceSource) peetaVoiceSource.Stop();
+        isSpeaking = false;
+    }
     public void NotifyKeypadQuantity(int qty) {
-        if (IsLaunching || qty < 1 || qty > 100) return;
+        if (IsLaunching || OrderLocked || qty < 1 || qty > 100) return;
         RegisterInteraction(); selectedQuantity = qty;
         currentState = PeetaState.AwaitingConfirmation;
         if (clipKeypadPrompt != null) StartSpeech(SpeakClip(clipKeypadPrompt));
     }
     public void NotifyKeypadClear() {
-        if (IsLaunching) return;
+        if (IsLaunching || OrderLocked) return;
         selectedQuantity = 0; currentState = PeetaState.InspectingOrAwaitingQuantity;
         RegisterInteraction();
     }
@@ -122,7 +134,7 @@ public class PeetaDirector : MonoBehaviour
 
     private void Update()
     {
-        if (idleTimeoutSeconds <= 0f || isSpeaking || currentState == PeetaState.Idle || clipIdleComment == null)
+        if (IsLaunching || OrderLocked || idleTimeoutSeconds <= 0f || isSpeaking || currentState == PeetaState.Idle || clipIdleComment == null)
             return;
 
         if (!hasSpokenIdleThisCycle && (Time.time - lastInteractionTime >= idleTimeoutSeconds))
@@ -171,7 +183,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyCapsuleSelectedFromController(string capsuleName)
     {
-        if (IsLaunching) return;
+        if (IsLaunching || OrderLocked) return;
         RegisterInteraction();
         CapsuleVoiceEntry entry = FindEntryByCapsuleName(capsuleName);
         selectedCapsuleId = capsuleName;
@@ -189,7 +201,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyBackToCarouselFromController()
     {
-        if (IsLaunching) return;
+        if (IsLaunching || OrderLocked) return;
         RegisterInteraction();
         currentState = PeetaState.BrowsingCarousel;
         if (clipShowAll != null)
@@ -198,7 +210,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void NotifyConfirmedFromController(int qty)
     {
-        if (IsLaunching) return;
+        if (IsLaunching || OrderLocked) return;
         RegisterInteraction();
         if (qty <= 0 || qty > 100)
         {
@@ -214,7 +226,7 @@ public class PeetaDirector : MonoBehaviour
     // Collega questo metodo all'evento di pressione del fungo rosso di emergenza
     public void NotifyEmergencyStopTriggered()
     {
-        IsLaunching = false;
+        CancelRobotLaunch();
         selectedQuantity = 0;
         currentState = PeetaState.InspectingOrAwaitingQuantity;
         if (catalogUI != null) catalogUI.CancelPendingRobotStart();
@@ -242,7 +254,7 @@ public class PeetaDirector : MonoBehaviour
 
     public void ProcessCommand(string text)
     {
-        if (IsLaunching) return;
+        if (IsLaunching || OrderLocked) return;
         if (text.Contains("jarvis"))
         {
             if (clipJarvisReply != null)
@@ -397,7 +409,7 @@ public class PeetaDirector : MonoBehaviour
 
     private void StartRobotProcess()
     {
-        if (IsLaunching || selectedQuantity < 1 || selectedQuantity > 100 || catalogUI == null) return;
+        if (IsLaunching || OrderLocked || selectedQuantity < 1 || selectedQuantity > 100 || catalogUI == null || !catalogUI.CanStartSelectedOrder) return;
         IsLaunching = true;
         StartSpeech(SpeakLaunch(selectedQuantity));
     }
@@ -406,13 +418,30 @@ public class PeetaDirector : MonoBehaviour
     {
         isSpeaking = true;
         AudioClip number = numberClips != null && qty <= numberClips.Length ? numberClips[qty-1] : null;
-        foreach (AudioClip clip in new AudioClip[] { clipSelectedPrefix, number, qty == 1 ? clipSelectedSingular : clipSelectedPlural, clipStartRobot }) {
-            if (clip == null || peetaVoiceSource == null) continue;
-            peetaVoiceSource.clip = clip; peetaVoiceSource.Play();
-            yield return new WaitForSeconds(clip.length + 0.1f);
+        foreach (AudioClip clip in new AudioClip[] { clipSelectedPrefix, number, qty == 1 ? clipSelectedSingular : clipSelectedPlural, clipStartRobot })
+        {
+            while (IsLaunching && DoorPaused) yield return null;
+            if (!IsLaunching) yield break;
+            if (!clip || !peetaVoiceSource) continue;
+            peetaVoiceSource.clip = clip;
+            peetaVoiceSource.Play();
+            float elapsed = 0f;
+            while (elapsed < clip.length + 0.1f && IsLaunching)
+            {
+                if (DoorPaused)
+                {
+                    peetaVoiceSource.Pause();
+                    while (IsLaunching && DoorPaused) yield return null;
+                    if (!IsLaunching) yield break;
+                    peetaVoiceSource.UnPause();
+                }
+                yield return null;
+                if (!DoorPaused) elapsed += Time.deltaTime;
+            }
         }
+        while (IsLaunching && DoorPaused) yield return null;
         if (!IsLaunching) yield break;
-        catalogUI.StartRobotFromVoiceOrUI(qty);
+        if (!OrderLocked && catalogUI) catalogUI.TryStartRobotFromVoiceOrUI(qty);
         if (carousel != null) carousel.ShowAllOrbiting();
         currentState = PeetaState.BrowsingCarousel;
         IsLaunching = false; isSpeaking = false; RegisterInteraction();

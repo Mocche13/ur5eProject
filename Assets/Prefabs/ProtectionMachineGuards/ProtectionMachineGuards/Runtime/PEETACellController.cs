@@ -1,166 +1,248 @@
+using System;
+using System.Collections;
 using UnityEngine;
 using UnityEngine.Events;
 
 namespace PEETA.ProtectionMachineGuards
 {
-    /// <summary>Virtual process state only. Not a real machine safety controller.</summary>
+    /// <summary>Single HMI/door command authority for the virtual cell. Not a real safety PLC.</summary>
     [DisallowMultipleComponent]
     public sealed class PEETACellController : MonoBehaviour
     {
-        public enum CellState { Ready, Running, Stopped, DoorOpen, ResetRequired, Emergency }
-        [Header("Geometry references (already assigned)")]
+        public enum CellState { Ready, Running, Stopped, DoorOpen, ResetRequired, Emergency, Starting, NotConnected }
+        // Preserve the original prefab's serialized fields and input API.
+        [Header("Prefab references (preserve existing assignments)")]
         public Transform doorPivot;
-        public Renderer redLens, amberLens, greenLens;
+        public Renderer redLens, amberLens, greenLens; // legacy serialized references; beacon is now sole writer
         public Transform screenAnchor;
         public GameObject previewStatus;
         public Transform previewStatusPosition;
         public PEETACellInput emergencyInput;
-        [Header("Simulation parameters")]
         [Range(1f, 110f)] public float doorOpenDegrees = 95f;
         [Min(1f)] public float doorSpeed = 100f;
-        [Min(0f)] public float lampEmission = 2.5f;
-        [Header("Connect your existing robot controller here")]
+        [HideInInspector] public float lampEmission = 2.5f;
+        [Header("Scene integration")]
+        public PMGRobotBridge robotBridge;
+        public PMGStartupBuzzer startupBuzzer;
+        [Tooltip("Play a short warning before START or RESUME. With no buzzer assigned, no sound is played.")]
+        public bool waitForStartupWarning = true;
+        [Header("Notification events - do not connect robot commands a second time")]
         public UnityEvent onStartRequested = new UnityEvent();
         public UnityEvent onStopRequested = new UnityEvent();
         public UnityEvent onResetAccepted = new UnityEvent();
         public UnityEvent onEmergencyEngaged = new UnityEvent();
         public UnityEvent onEmergencyReleased = new UnityEvent();
         public UnityEvent<bool> onRunPermissionChanged = new UnityEvent<bool>();
-        [Header("Optional status output")]
         public UnityEvent<string> onStatusChanged = new UnityEvent<string>();
-        [SerializeField] private CellState state = CellState.Ready;
+        [SerializeField] private CellState state = CellState.NotConnected;
+        public static PEETACellController Active { get; private set; }
+        public static bool ExternalStartPermitted => !Active || Active.RunPermitted ||
+            (Active.resetDispatch && Active.DoorClosed && !Active.DoorHold && !Active.hmiEmergencyPressed);
         public CellState State => state;
-        public bool EmergencyLatched => emergency;
-        public bool DoorClosed => !targetOpen && Mathf.Abs(angle) < 0.1f;
-        public bool Running => running;
-        public bool RunPermitted => DoorClosed && !emergency && !needsReset;
-        private bool targetOpen, needsReset, emergency, running, stopped, initialised, lastPermission;
+        public bool EmergencyLatched => hmiEmergencyPressed; // visual position of the HMI mushroom only
+        public bool ManualEmergencyActive => hmiEmergencyPressed || legacyEmergency || manualResetRequired;
+        public bool DoorClosed => initialised && !targetOpen && Mathf.Abs(angle) < .1f;
+        public bool DoorHold => doorHold;
+        public bool Running => robotBridge && robotBridge.IsCycleActive && !doorHold && !ManualEmergencyActive;
+        public bool RunPermitted => initialised && robotBridge && robotBridge.IsConfigured && DoorClosed && !doorHold && !ManualEmergencyActive;
+        public bool DispatchingLegacyAction { get; private set; }
+        public bool HasRobotBridge => robotBridge != null;
+        public string DisplayStatus { get; private set; } = "NOT CONNECTED";
+        public string OperatorMessage { get; private set; } = "";
+        public RobotBeaconController Beacon => robotBridge ? robotBridge.beacon : null;
+        private bool targetOpen, doorHold, hmiEmergencyPressed, legacyEmergency, manualResetRequired, stopped, initialised, lastPermission;
+        private bool pendingStart, previousCycleActive, resetDispatch;
+        private int lastResetFrame = -1;
         private float angle;
         private Quaternion closedRotation;
-        private TextMesh statusText;
-        private Renderer statusRenderer;
-        private MaterialPropertyBlock block;
-        private static readonly int Emission = Shader.PropertyToID("_EmissionColor");
-        private static readonly int BaseColor = Shader.PropertyToID("_BaseColor");
-
+        private Coroutine startupRoutine;
+        private string lastStatus="";
         private void Awake()
         {
-            if (!doorPivot) { Debug.LogError("PEETA: door pivot is not assigned.", this); enabled = false; return; }
-            block = new MaterialPropertyBlock();
-            closedRotation = doorPivot.localRotation;
-            targetOpen = false; angle = 0f; needsReset = emergency = running = stopped = false;
-            initialised = true;
-            CreateStatusDisplay();
+            if (Active && Active != this) { Debug.LogError("Only one PMG controller per simulated robot is supported.",this); enabled=false; return; }
+            if (!doorPivot) { Debug.LogError("ProtectionMachineGuards: DOOR_Pivot missing.",this); enabled=false; return; }
+            Active=this; closedRotation=doorPivot.localRotation; angle=0f; initialised=true;
+            if (!robotBridge) robotBridge=GetComponent<PMGRobotBridge>();
+            if (!startupBuzzer) startupBuzzer=GetComponentInChildren<PMGStartupBuzzer>(true);
+        }
+        private void Start()
+        {
+            if (robotBridge) robotBridge.ResolveReferences();
+            previousCycleActive = robotBridge && robotBridge.IsCycleActive;
             Refresh(true);
         }
+        private void OnDestroy() { if (Active == this) Active=null; if (Beacon) Beacon.SetGuardOverride(false, RobotBeaconController.RobotCyclePhase.ReadyIdle); }
         private void Update()
         {
             if (!initialised) return;
-            angle = Mathf.MoveTowards(angle, targetOpen ? doorOpenDegrees : 0f, doorSpeed * Time.deltaTime);
-            doorPivot.localRotation = closedRotation * Quaternion.AngleAxis(angle, Vector3.up);
+            angle=Mathf.MoveTowards(angle,targetOpen?doorOpenDegrees:0f,doorSpeed*Time.deltaTime);
+            doorPivot.localRotation=closedRotation*Quaternion.AngleAxis(angle,Vector3.up);
+            bool cycle=robotBridge && robotBridge.AnyOperationActive;
+            if (cycle && !previousCycleActive && RunPermitted) { stopped=false; OperatorMessage=""; }
+            previousCycleActive=cycle;
             Refresh(false);
+        }
+        private void Message(string text) { OperatorMessage=text; Debug.LogWarning("[ProtectionMachineGuards] "+text,this); Refresh(true); }
+        private bool ReadyBridge()
+        {
+            if (robotBridge) robotBridge.ResolveReferences();
+            if (robotBridge && robotBridge.IsConfigured) return true;
+            Message("ROBOT NOT CONNECTED"); return false;
         }
         public void ToggleDoor() => SetDoorOpen(!targetOpen);
         public void SetDoorOpen(bool open)
         {
-            if (!initialised || targetOpen == open) return;
-            targetOpen = open;
-            if (open) { needsReset = true; StopInternal(true); }
-            Refresh(false);
+            if (!initialised || targetOpen==open) return;
+            if (!open) { targetOpen=false; OperatorMessage=""; Refresh(true); return; }
+            CancelStartup();
+            if (!ReadyBridge()) return;
+            // The door may move only AFTER true pause has been confirmed. Existing E-STOP resets the batch,
+            // therefore never call it here. A missing adapter leaves the door closed instead of faking a stop.
+            if (!robotBridge.TryDoorHold()) { Message("DOOR PAUSE ADAPTER REQUIRED"); return; }
+            doorHold=true; targetOpen=true; OperatorMessage=""; Refresh(true);
+        }
+        public float PlayNewCycleWarning()
+        {
+            if (!RunPermitted || !startupBuzzer) return 0f;
+            startupBuzzer.PlayWarning();
+            return waitForStartupWarning ? startupBuzzer.Duration : 0f;
         }
         [ContextMenu("Test / START")]
         public void RequestStart()
         {
-            if (!initialised || !RunPermitted || running) return;
-            running = true; stopped = false; onStartRequested.Invoke(); Refresh(false);
+            if (!initialised || !ReadyBridge() || pendingStart) return;
+            if (!DoorClosed) { Message("CLOSE SAFETY DOOR"); return; }
+            if (ManualEmergencyActive || robotBridge.robotMotion.IsEmergencyStopped) { Message("RELEASE E-STOP / RESET REQUIRED"); return; }
+            if (doorHold)
+            {
+                if (robotBridge.HasInterruptedCycle)
+                {
+                    pendingStart=true;OperatorMessage="";
+                    startupRoutine=StartCoroutine(ResumeAfterWarning()); Refresh(true);return;
+                }
+                if (!robotBridge.TryResumeDoorHold()) { Message("RESUME NOT ACCEPTED"); return; }
+                doorHold=false; stopped=false;
+            }
+            if (robotBridge.AnyOperationActive) { Message("CYCLE ALREADY ACTIVE"); return; }
+            if (!robotBridge.InvokeStart()) { Message("SELECT CAPSULE AND QUANTITY / CHECK ORDER"); return; }
+            stopped=false;OperatorMessage="";onStartRequested.Invoke();Refresh(true);
+        }
+        private IEnumerator ResumeAfterWarning()
+        {
+            yield return null;
+            if (startupBuzzer) startupBuzzer.PlayWarning();
+            if (startupBuzzer && waitForStartupWarning) yield return new WaitForSecondsRealtime(startupBuzzer.Duration);
+            if (!DoorClosed || ManualEmergencyActive || !robotBridge.TryResumeDoorHold())
+            { pendingStart=false; startupRoutine=null; Message("RESUME NOT ACCEPTED"); yield break; }
+            // Never call InvokeStart here: the original program / batch / voice coroutine continues.
+            doorHold=false;pendingStart=false;startupRoutine=null;stopped=false;OperatorMessage="";
+            onStartRequested.Invoke();Refresh(true);
+        }
+        private void CancelStartup()
+        {
+            if (startupRoutine!=null) StopCoroutine(startupRoutine);
+            startupRoutine=null;pendingStart=false;
+            if (startupBuzzer) startupBuzzer.CancelWarning();
         }
         [ContextMenu("Test / STOP")]
-        public void RequestStop() { if (!initialised) return; StopInternal(true); Refresh(false); }
-        private void StopInternal(bool forceNotification)
+        public void RequestStop()
         {
-            bool wasRunning = running; running = false; stopped = true;
-            if (wasRunning || forceNotification) onStopRequested.Invoke();
+            if (!ReadyBridge()) return;
+            if (doorHold || ManualEmergencyActive) { Message("SAFETY HOLD ACTIVE"); return; }
+            CancelStartup(); if (!robotBridge.Halt(false)) return;
+            stopped=true; OperatorMessage="";
+            if (Beacon) Beacon.SetWaitingOrWarning();
+            onStopRequested.Invoke(); Refresh(true);
         }
         [ContextMenu("Test / RESET")]
-        public void RequestReset()
+        public void RequestReset() => RequestResetFromLegacy(robotBridge ? robotBridge.oldResetButton : null);
+        public void RequestResetFromLegacy(ResetCubeButton source)
         {
-            if (!initialised || !DoorClosed || emergency || running) return;
-            needsReset = false; stopped = false; onResetAccepted.Invoke(); Refresh(false);
+            if (!initialised || !ReadyBridge() || lastResetFrame==Time.frameCount) return;
+            if (!DoorClosed) { Message("RESET BLOCKED: DOOR OPEN"); return; }
+            if (hmiEmergencyPressed) { Message("RELEASE HMI E-STOP FIRST"); return; }
+            CancelStartup();
+            if (!source) source=robotBridge.oldResetButton;
+            if (!source) { Message("ASSIGN RESET BUTTON"); return; }
+            if (doorHold)
+            {
+                if (!manualResetRequired) { Message("PRESS START TO RESUME THE PAUSED CYCLE"); return; }
+                if (!robotBridge.TryDiscardDoorHoldAfterAbort()) { Message("DOOR HOLD NOT RELEASED"); return; }
+                doorHold=false;
+            }
+            lastResetFrame=Time.frameCount;
+            resetDispatch=true;
+            try { Dispatch(()=>source.TriggerReset()); } finally { resetDispatch=false; }
+            legacyEmergency=false; manualResetRequired=false; stopped=false; OperatorMessage="";
+            onResetAccepted.Invoke(); Refresh(true);
         }
-        [ContextMenu("Test / EMERGENCY")]
+        [ContextMenu("Test / E-STOP")]
         public void EngageEmergency()
         {
-            if (!initialised || emergency) return;
-            emergency = true; needsReset = true; StopInternal(true);
-            onEmergencyEngaged.Invoke(); Refresh(false);
+            if (hmiEmergencyPressed) return;
+            if (!ReadyBridge()) return;
+            if (!PerformEmergency(robotBridge.oldEmergencyButton)) return;
+            hmiEmergencyPressed=true; manualResetRequired=true; Refresh(true);
         }
-        [ContextMenu("Test / RELEASE EMERGENCY")]
+        public bool RequestEmergencyFromLegacy(EmergencyStop source)
+        {
+            if (!ReadyBridge() || !PerformEmergency(source)) return false;
+            legacyEmergency=true; manualResetRequired=true; Refresh(true); return true;
+        }
+        private bool PerformEmergency(EmergencyStop source)
+        {
+            CancelStartup(); if (!source) source=robotBridge.oldEmergencyButton;
+            if (!source) { Message("ASSIGN EMERGENCY BUTTON"); return false; }
+            if (doorHold) robotBridge.InvalidateDoorCheckpoint();
+            bool previous=source.lockUntilReset;
+            source.lockUntilReset=true;
+            try { Dispatch(()=>source.TriggerEmergencyStop()); }
+            finally { source.lockUntilReset=previous; }
+            manualResetRequired=true; stopped=true; OperatorMessage="";
+            onEmergencyEngaged.Invoke(); onStopRequested.Invoke(); return true;
+        }
+        [ContextMenu("Test / RELEASE E-STOP")]
         public void ReleaseEmergency()
         {
-            if (!initialised || !emergency) return;
-            emergency = false; needsReset = true; onEmergencyReleased.Invoke(); Refresh(false);
+            if (!hmiEmergencyPressed) return;
+            hmiEmergencyPressed=false; manualResetRequired=true;
+            // Physical release does not unlock robot motion. RESET performs the actual release.
+            onEmergencyReleased.Invoke(); Refresh(true);
+        }
+        public bool BlocksExternalEmergencyRelease => doorHold || !DoorClosed || ManualEmergencyActive;
+        private void Dispatch(Action action)
+        {
+            DispatchingLegacyAction=true;
+            try { action(); } finally { DispatchingLegacyAction=false; }
         }
         [ContextMenu("Test / OPEN OR CLOSE DOOR")]
-        public void TestToggleDoor() => ToggleDoor();
+        public void TestToggleDoor()=>ToggleDoor();
         private void Refresh(bool force)
         {
             if (!initialised) return;
-            CellState next = emergency ? CellState.Emergency : !DoorClosed ? CellState.DoorOpen :
-                needsReset ? CellState.ResetRequired : running ? CellState.Running : stopped ? CellState.Stopped : CellState.Ready;
-            bool permitted = RunPermitted;
-            if (force || permitted != lastPermission) { lastPermission = permitted; onRunPermissionChanged.Invoke(permitted); }
-            if (!force && next == state) return;
-            state = next;
-            string label = next == CellState.Running ? "RUNNING" : next == CellState.Emergency ? "EMERGENCY STOP" :
-                next == CellState.DoorOpen ? "DOOR OPEN" : next == CellState.ResetRequired ? "RESET REQUIRED" :
-                next == CellState.Stopped ? "STOPPED" : "WAITING";
-            Lamp(redLens, next == CellState.Emergency || next == CellState.Stopped, new Color(1f,.025f,.015f));
-            Lamp(amberLens, next == CellState.Ready || next == CellState.DoorOpen || next == CellState.ResetRequired, new Color(1f,.5f,.015f));
-            Lamp(greenLens, next == CellState.Running, new Color(.02f,1f,.12f));
-            UpdateStatusText(label);
-            onStatusChanged.Invoke(label);
-        }
-        private void Lamp(Renderer lens, bool active, Color c)
-        {
-            if (!lens) return;
-            lens.GetPropertyBlock(block);
-            block.SetColor(Emission, active ? c * lampEmission : Color.black);
-            block.SetColor(BaseColor, active ? c : c * .26f);
-            lens.SetPropertyBlock(block); block.Clear();
-        }
-        private void CreateStatusDisplay()
-        {
-            if (!screenAnchor || !previewStatusPosition) return;
-            Font font = null;
-            try { font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); }
-            catch (System.Exception) { }
-            if (!font) { try { font = Font.CreateDynamicFontFromOSFont("Arial", 64); } catch (System.Exception) { } }
-            if (!font) return; // retain the static edit-mode preview if no usable font
-            GameObject go = new GameObject("HMI_LiveStatus");
-            go.transform.SetParent(screenAnchor, false);
-            go.transform.position = previewStatusPosition.position - screenAnchor.forward * .0015f;
-            go.transform.rotation = screenAnchor.rotation;
-            statusText = go.AddComponent<TextMesh>(); statusText.font = font;
-            statusText.fontSize = 64; statusText.characterSize = .015f;
-            statusText.anchor = TextAnchor.MiddleCenter; statusText.alignment = TextAlignment.Center;
-            statusText.color = new Color(.83f,.94f,1f);
-            statusRenderer = go.GetComponent<Renderer>();
-            if (!statusRenderer) statusRenderer = go.AddComponent<MeshRenderer>();
-            if (statusRenderer && font.material) statusRenderer.sharedMaterial = font.material;
-            if (previewStatus) previewStatus.SetActive(false);
-        }
-        private void UpdateStatusText(string label)
-        {
-            if (!statusText) return;
-            statusText.text = label;
-            statusText.transform.localScale = Vector3.one;
-            // Conservative fit for the 0.328 x 0.059 m status strip.
-            if (statusRenderer)
+            var beacon=Beacon; bool connected=robotBridge && robotBridge.IsConfigured;
+            if (ManualEmergencyActive) { state=hmiEmergencyPressed||legacyEmergency?CellState.Emergency:CellState.ResetRequired; DisplayStatus=state==CellState.Emergency?"EMERGENCY STOP":"RESET REQUIRED"; }
+            else if (!DoorClosed) { state=CellState.DoorOpen; DisplayStatus="DOOR OPEN / EMERGENCY"; }
+            else if (pendingStart) { state=CellState.Starting; DisplayStatus=doorHold?"RESUME WARNING":"START WARNING"; }
+            else if (doorHold) { state=CellState.Stopped; DisplayStatus="DOOR CLOSED - PRESS START"; }
+            else if (!connected) { state=CellState.NotConnected; DisplayStatus="ROBOT NOT CONNECTED"; }
+            else if (robotBridge.IsPreparing) { state=CellState.Starting; DisplayStatus="PREPARING ORDER"; }
+            else if (robotBridge.batchPickAndPlace.IsBatchRunning && robotBridge.batchPickAndPlace.BatchStage=="START WARNING") { state=CellState.Starting; DisplayStatus="START WARNING"; }
+            else if (robotBridge.robotProgram.IsRunning && robotBridge.robotProgram.CurrentStep=="PREPARING") { state=CellState.Starting; DisplayStatus="START WARNING"; }
+            else if (robotBridge.robotMotion.IsEmergencyStopped || (beacon && beacon.currentPhase==RobotBeaconController.RobotCyclePhase.ErrorState)) { state=CellState.Emergency; DisplayStatus="ROBOT ALARM"; }
+            else if (Running) { state=CellState.Running; DisplayStatus=robotBridge.robotProgram.IsRunning?robotBridge.robotProgram.CurrentStep:robotBridge.batchPickAndPlace.IsBatchRunning?robotBridge.batchPickAndPlace.BatchStage:"ROBOT MOVING"; }
+            else if (stopped) { state=CellState.Stopped; DisplayStatus="STOPPED"; }
+            else if (beacon && beacon.currentPhase==RobotBeaconController.RobotCyclePhase.WaitingOrWarning) { state=CellState.Ready; DisplayStatus="WAITING"; }
+            else { state=CellState.Ready; DisplayStatus="SYSTEM READY"; }
+            if (beacon)
             {
-                Vector3 size = statusRenderer.localBounds.size;
-                float scale = Mathf.Min(1f, .29f / Mathf.Max(size.x, .001f), .04f / Mathf.Max(size.y, .001f));
-                statusText.transform.localScale = Vector3.one * scale;
+                bool red=!DoorClosed || ManualEmergencyActive || (connected && robotBridge.robotMotion.IsEmergencyStopped) || (!doorHold && beacon.currentPhase==RobotBeaconController.RobotCyclePhase.ErrorState);
+                bool amber=doorHold || pendingStart || state==CellState.Starting || stopped || !connected || (connected && robotBridge.batchPickAndPlace.IsBatchRunning && !robotBridge.robotProgram.IsRunning && !robotBridge.robotMotion.IsMoving);
+                beacon.SetGuardOverride(red||amber,red?RobotBeaconController.RobotCyclePhase.ErrorState:RobotBeaconController.RobotCyclePhase.WaitingOrWarning);
             }
+            bool permit=RunPermitted;
+            if (force||permit!=lastPermission) { lastPermission=permit; onRunPermissionChanged.Invoke(permit); }
+            if (force||lastStatus!=DisplayStatus) { lastStatus=DisplayStatus; onStatusChanged.Invoke(DisplayStatus); }
         }
     }
 }

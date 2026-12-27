@@ -1,3 +1,4 @@
+using PEETA.ProtectionMachineGuards;
 using System.Collections;
 using UnityEngine;
 using TMPro;
@@ -48,10 +49,18 @@ public class CapsuleCatalogUI : MonoBehaviour
     public CapsuleData CurrentCapsule => currentCapsule;
     public float keypadVoiceDelay = 1.2f;
     private Coroutine keypadPrompt, pendingRobot;
-    private bool Locked => peetaDirector != null && peetaDirector.IsLaunching;
+    public bool IsPreparingRobotStart => isWaitingToStartRobot;
+    private RobotMotionController Motion => batchPickAndPlace && batchPickAndPlace.robotProgram ? batchPickAndPlace.robotProgram.motion : null;
+    public bool GuardLocked => !PEETACellController.ExternalStartPermitted || (Motion && (Motion.IsGuardPaused || Motion.IsEmergencyStopped));
+    public bool CycleBusy => isWaitingToStartRobot || (batchPickAndPlace && (batchPickAndPlace.IsBatchRunning || (batchPickAndPlace.robotProgram && batchPickAndPlace.robotProgram.IsRunning))) || (Motion && Motion.HasActiveMove);
+    private bool Locked => GuardLocked || CycleBusy || (peetaDirector && peetaDirector.IsLaunching);
+    public bool CanStartSelectedOrder => !Locked && ValidOrder(GetSelectedQuantity());
+    private bool ValidOrder(int qty) => qty >= 1 && qty <= 100 && currentCapsule != null && visionBatchManager && batchPickAndPlace && Motion;
+    public bool TryStartSelectedOrder() => CanStartSelectedOrder && TryStartRobotFromVoiceOrUI(GetSelectedQuantity());
     private void CancelPrompt() { if (keypadPrompt != null) StopCoroutine(keypadPrompt); keypadPrompt = null; }
-    public void CancelPendingRobotStart() { CancelPrompt(); if (pendingRobot != null) StopCoroutine(pendingRobot); pendingRobot = null; isWaitingToStartRobot = false; }
-    private IEnumerator PromptQuantity() {
+    public void CancelPendingRobotStart() { if (peetaDirector && peetaDirector.IsLaunching) peetaDirector.CancelRobotLaunch(); CancelPrompt(); if (pendingRobot != null) StopCoroutine(pendingRobot); pendingRobot = null; isWaitingToStartRobot = false; }
+    private IEnumerator PromptQuantity()
+    {
         yield return new WaitForSeconds(keypadVoiceDelay);
         while (peetaDirector != null && peetaDirector.IsSpeaking) yield return null;
         keypadPrompt = null;
@@ -192,62 +201,45 @@ public class CapsuleCatalogUI : MonoBehaviour
 
     public void SetQuantityFromVoice(int qty)
     {
+        if (Locked) return;
         CancelPrompt();
         currentQuantityString = qty.ToString();
         UpdateQuantityDisplay();
     }
 
-    public void StartRobotFromVoiceOrUI(int qty)
+    public void StartRobotFromVoiceOrUI(int qty) => TryStartRobotFromVoiceOrUI(qty);
+
+    public bool TryStartRobotFromVoiceOrUI(int qty)
     {
-        if (qty <= 0 || qty > 100 || currentCapsule == null) return;
-
-        if (visionBatchManager == null || batchPickAndPlace == null)
-        {
-            Debug.LogError("[Catalogo] Assegna VisionBatchManager e BatchPickAndPlace nell'Inspector!");
-            return;
-        }
-
-        if (isWaitingToStartRobot || batchPickAndPlace.IsBatchRunning ||
-            (batchPickAndPlace.robotProgram != null && batchPickAndPlace.robotProgram.IsRunning))
-        {
-            Debug.LogWarning("[Catalogo] Un ciclo è già in preparazione o in esecuzione.");
-            return;
-        }
-
+        if (!ValidOrder(qty) || GuardLocked || CycleBusy || !isActiveAndEnabled) return false;
         CancelPrompt();
         currentQuantityString = qty.ToString();
         UpdateQuantityDisplay();
-
+        isWaitingToStartRobot = true;
         pendingRobot = StartCoroutine(DelayedRobotRoutine(currentCapsule));
+        return true;
     }
 
     private IEnumerator DelayedRobotRoutine(CapsuleData capsule)
     {
-        isWaitingToStartRobot = true;
-        HideDetails();
-
-        if (robotStartDelay > 0f)
-            yield return new WaitForSeconds(robotStartDelay);
-
-        string classToDetect = !string.IsNullOrWhiteSpace(capsule.yoloClassName)
-            ? capsule.yoloClassName.Trim()
-            : capsule.capsuleName.Trim();
-
-        visionBatchManager.SelectAndScanCapsule(classToDetect);
-
-        if (graspOrientationReference != null && visionBatchManager.batchTransform != null)
+        try
         {
-            for (int i = 0; i < visionBatchManager.batchTransform.childCount; i++)
-            {
-                visionBatchManager.batchTransform.GetChild(i).rotation = graspOrientationReference.rotation;
-            }
+            yield return null;
+            HideDetails();
+            if (robotStartDelay > 0f) yield return Motion.GuardDelay(robotStartDelay);
+            yield return Motion.WaitForGuardRelease();
+            if (GuardLocked) yield break;
+            string classToDetect = !string.IsNullOrWhiteSpace(capsule.yoloClassName)
+                ? capsule.yoloClassName.Trim() : capsule.capsuleName.Trim();
+            visionBatchManager.SelectAndScanCapsule(classToDetect);
+            if (graspOrientationReference != null && visionBatchManager.batchTransform != null)
+                for (int i = 0; i < visionBatchManager.batchTransform.childCount; i++)
+                    visionBatchManager.batchTransform.GetChild(i).rotation = graspOrientationReference.rotation;
+            batchPickAndPlace.quantityText = quantityDisplayText;
+            if (!batchPickAndPlace.TryStartBatchPickAndPlace())
+                Debug.LogWarning("[Catalogo] Batch non avviato: controlla quantità, target e riferimenti.");
         }
-
-        batchPickAndPlace.quantityText = quantityDisplayText;
-        batchPickAndPlace.StartBatchPickAndPlace();
-
-        isWaitingToStartRobot = false;
-        pendingRobot = null;
+        finally { isWaitingToStartRobot = false; pendingRobot = null; }
     }
 
     private void PlayClickSound()

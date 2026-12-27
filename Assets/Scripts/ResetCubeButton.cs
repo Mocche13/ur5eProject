@@ -31,6 +31,7 @@ public class ResetCubeButton : MonoBehaviour, IPointerClickHandler
     public float maxClickDistance = 30f;
 
     private float[] initialAnglesDeg;
+    private int lastResetFrame = -1;
 
     private void Awake()
     {
@@ -78,6 +79,15 @@ public class ResetCubeButton : MonoBehaviour, IPointerClickHandler
 
     public void TriggerReset()
     {
+        var guard = PEETA.ProtectionMachineGuards.PEETACellController.Active;
+        if (guard != null && guard.HasRobotBridge && !guard.DispatchingLegacyAction)
+        {
+            guard.RequestResetFromLegacy(this);
+            return;
+        }
+
+        if (lastResetFrame == Time.frameCount) return;
+        lastResetFrame = Time.frameCount;
         ResolveReferences();
 
         if (catalogUI != null)
@@ -88,6 +98,7 @@ public class ResetCubeButton : MonoBehaviour, IPointerClickHandler
         if (batchPickAndPlace != null)
         {
             batchPickAndPlace.ForceStopBatch();
+            batchPickAndPlace.ResetBatchProgress();
         }
 
         if (robotMotion != null)

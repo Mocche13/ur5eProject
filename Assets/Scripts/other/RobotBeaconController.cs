@@ -36,23 +36,42 @@ public class RobotBeaconController : MonoBehaviour
     public Light greenLight;
     public float lightIntensity = 3.5f;
 
+    private bool guardOverride;
+    private RobotCyclePhase guardPhase;
+    private RobotCyclePhase lastVisualPhase;
+    public RobotCyclePhase EffectivePhase => guardOverride ? guardPhase : currentPhase;
+
+    public void SetGuardOverride(bool enabled, RobotCyclePhase phase)
+    {
+        if (guardOverride == enabled && (!enabled || guardPhase == phase)) return;
+        guardOverride = enabled;
+        guardPhase = phase;
+        lastVisualPhase = EffectivePhase;
+        ApplyPhaseVisuals(lastVisualPhase);
+    }
+
     void Awake()
     {
-        ApplyPhaseVisuals(currentPhase);
+        lastVisualPhase = EffectivePhase;
+        ApplyPhaseVisuals(lastVisualPhase);
     }
 
     void Update()
     {
-        if (currentPhase == RobotCyclePhase.RobotMoving)
+        RobotCyclePhase phase = EffectivePhase;
+        if (phase != lastVisualPhase)
         {
-            UpdateBlinkingGreen();
+            lastVisualPhase = phase;
+            ApplyPhaseVisuals(phase);
         }
+        else if (phase == RobotCyclePhase.RobotMoving) UpdateBlinkingGreen();
     }
 
     public void SetPhase(RobotCyclePhase newPhase)
     {
         currentPhase = newPhase;
-        ApplyPhaseVisuals(currentPhase);
+        lastVisualPhase = EffectivePhase;
+        ApplyPhaseVisuals(lastVisualPhase);
     }
 
     // Comandi diretti da richiamare dallo script del robot o del ciclo
@@ -99,11 +118,25 @@ public class RobotBeaconController : MonoBehaviour
         SetLamp(greenLensRenderer, on ? greenOnMaterial : greenOffMaterial, greenLight, on, inst);
     }
 
+    private MaterialPropertyBlock lampProperties;
+
     private void SetLamp(Renderer rend, Material mat, Light l, bool enabledState, float intensity)
     {
-        if (rend != null && mat != null)
+        if (rend != null)
         {
-            rend.sharedMaterial = mat;
+            // Reuse the six assigned materials if available. Otherwise the new tower's
+            // URP materials are illuminated via a property block; no material instances per frame.
+            if (mat != null) { rend.sharedMaterial = mat; rend.SetPropertyBlock(null); }
+            else if (rend.sharedMaterial != null)
+            {
+                if (lampProperties == null) lampProperties = new MaterialPropertyBlock();
+                rend.GetPropertyBlock(lampProperties);
+                Color lamp = rend == redLensRenderer ? new Color(1f,.025f,.012f) :
+                    rend == yellowLensRenderer ? new Color(1f,.55f,.015f) : new Color(.035f,1f,.12f);
+                lampProperties.SetColor("_BaseColor", lamp * (enabledState ? 1f : .28f));
+                lampProperties.SetColor("_EmissionColor", enabledState ? lamp * Mathf.Max(0f,intensity) : Color.black);
+                rend.SetPropertyBlock(lampProperties); lampProperties.Clear();
+            }
         }
         if (l != null)
         {

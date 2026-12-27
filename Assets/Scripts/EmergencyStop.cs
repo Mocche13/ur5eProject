@@ -70,6 +70,13 @@ public class EmergencyStop : MonoBehaviour, IPointerClickHandler
 
     public void TriggerEmergencyStop()
     {
+        var guard = PEETA.ProtectionMachineGuards.PEETACellController.Active;
+        if (guard != null && guard.HasRobotBridge && !guard.DispatchingLegacyAction)
+        {
+            // If PMG is not yet configured, preserve the existing EmergencyStop behaviour.
+            if (guard.RequestEmergencyFromLegacy(this)) return;
+        }
+
         if (lastTriggerFrame == Time.frameCount) return;
         lastTriggerFrame = Time.frameCount;
 
@@ -123,6 +130,13 @@ public class EmergencyStop : MonoBehaviour, IPointerClickHandler
 
     public void ReleaseEmergencyStop()
     {
+        var guard = PEETA.ProtectionMachineGuards.PEETACellController.Active;
+        if (guard != null && guard.HasRobotBridge && !guard.DispatchingLegacyAction && guard.BlocksExternalEmergencyRelease)
+        {
+            Debug.LogWarning("[PMG] Emergency release blocked by active door/E-STOP hold.", this);
+            return;
+        }
+
         ResolveReferences();
 
         if (robotMotion != null)

@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using UnityEngine;
+using PEETA.ProtectionMachineGuards;
 
 public class RobotProgram : MonoBehaviour
 {
@@ -37,6 +38,8 @@ public class RobotProgram : MonoBehaviour
     private int currentPlaceIndex = 0;
 
     public bool IsRunning => running;
+    public bool LastCycleSucceeded { get; private set; }
+    public string CurrentStep { get; private set; } = "IDLE";
     public int CurrentPlaceIndex => currentPlaceIndex;
 
     private RobotBeaconController ActiveBeacon => beacon != null ? beacon : (motion != null ? motion.beacon : null);
@@ -92,45 +95,26 @@ public class RobotProgram : MonoBehaviour
     // ------------------------------------------------------------------
 
     /// <summary>Esegue in sequenza: Intermedia -> MoveJ al target -> Grab -> Place[i] -> Release -> Intermedia.</summary>
-    public void RunPickAndPlace()
+    public void RunPickAndPlace() { TryRunPickAndPlace(false); }
+    public bool TryRunPickAndPlaceFromBatch() => TryRunPickAndPlace(true);
+    private bool TryRunPickAndPlace(bool fromBatch)
     {
-        if (motion == null)
+        if (!motion || motion.BlocksNewMotion || !PEETACellController.ExternalStartPermitted)
         {
-            Debug.LogError("[RobotProgram] RobotMotionController mancante.", this);
-            ActiveBeacon?.SetError();
-            return;
+            Debug.LogWarning("[RobotProgram] Start blocked: controller/guard/emergency.",this); return false;
         }
-        if (motion.IsEmergencyStopped)
+        if (running || !liveTarget || placementPoses == null || placementPoses.Count == 0)
         {
-            Debug.LogWarning("[RobotProgram] Avvio bloccato: Emergency Stop attivo. Premi Reset per riprendere.", this);
-            ActiveBeacon?.SetError();
-            return;
+            Debug.LogWarning("[RobotProgram] Cycle busy or target/placements missing.",this); return false;
         }
-        if (running)
-        {
-            Debug.LogWarning("[RobotProgram] Ciclo Pick & Place già in esecuzione.", this);
-            ActiveBeacon?.SetWaitingOrWarning();
-            return;
-        }
-        if (liveTarget == null)
-        {
-            Debug.LogWarning("[RobotProgram] Live target non assegnato.", this);
-            ActiveBeacon?.SetWaitingOrWarning();
-            return;
-        }
-        if (placementPoses == null || placementPoses.Count == 0)
-        {
-            Debug.LogWarning("[RobotProgram] Nessuna posizione di piazzamento configurata.", this);
-            ActiveBeacon?.SetError();
-            return;
-        }
-
-        StartCoroutine(PickAndPlaceRoutine());
+        running = true; LastCycleSucceeded=false; CurrentStep="PREPARING";
+        StartCoroutine(PickAndPlaceRoutine(fromBatch)); return true;
     }
 
     /// <summary>Fa ripartire la sequenza di piazzamento dalla prima posizione (indice 0).</summary>
     public void ResetPlacementSequence()
     {
+        if (running || (motion && motion.IsGuardPaused)) return;
         currentPlaceIndex = 0;
         if (!running)
         {
@@ -142,38 +126,54 @@ public class RobotProgram : MonoBehaviour
     public void ForceResetState()
     {
         StopAllCoroutines();
-        running = false;
+        running = false; LastCycleSucceeded=false; CurrentStep="IDLE";
         currentPlaceIndex = 0;
     }
 
-    private IEnumerator PickAndPlaceRoutine()
+    private IEnumerator PickAndPlaceRoutine(bool fromBatch)
     {
-        running = true;
+        // A standalone operation needs its own warning; a batch warns only once.
+        if (!fromBatch && PEETACellController.Active)
+        {
+            float warning=PEETACellController.Active.PlayNewCycleWarning();
+            yield return motion.GuardDelay(warning);
+        }
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
         ActiveBeacon?.SetRobotMoving();
 
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
+        CurrentStep="APPROACH";
         // 1. Posizione intermedia (avvicinamento ad angoli precisi)
         if (useIntermediatePose && intermediateAnglesDeg != null && intermediateAnglesDeg.Length == UR5eRobotModel.JointCount)
         {
-            yield return motion.MoveJToAngles(intermediateAnglesDeg);
+            yield return motion.MoveJToAnglesForProgram(intermediateAnglesDeg);
             if (!motion.LastMoveSucceeded)
             {
                 Debug.LogWarning("[RobotProgram] Sequenza interrotta durante il passaggio alla posa intermedia.");
                 ActiveBeacon?.SetError();
-                running = false;
+                running = false; CurrentStep="FAULT";
                 yield break;
             }
         }
 
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
+        CurrentStep="PICK APPROACH";
         // 2. Movimento verso il target (MoveJ)
-        yield return motion.MoveJ(liveTarget.position, liveTarget.rotation);
+        yield return motion.MoveJForProgram(liveTarget.position, liveTarget.rotation);
         if (!motion.LastMoveSucceeded)
         {
             Debug.LogWarning("[RobotProgram] Sequenza interrotta: target irraggiungibile.");
             ActiveBeacon?.SetError();
-            running = false;
+            running = false; CurrentStep="FAULT";
             yield break;
         }
 
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
+        CurrentStep="GRIP CLOSING";
         // 3. Chiusura pinza (Grab) e attesa del completamento
         ActiveBeacon?.SetRobotMoving();
         if (grippers != null && grippers.Length > 0)
@@ -184,26 +184,31 @@ public class RobotProgram : MonoBehaviour
             }
 
             yield return new WaitForFixedUpdate();
-            while (AreGrippersMoving())
-            {
+            while ((motion.IsGuardPaused || AreGrippersMoving()) && !motion.IsEmergencyStopped)
                 yield return null;
-            }
+            if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
         }
 
         ActiveBeacon?.SetWaitingOrWarning();
-        yield return new WaitForSeconds(0.2f); // breve pausa di stabilizzazione
+        yield return motion.GuardDelay(0.2f); // breve pausa di stabilizzazione
 
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
+        CurrentStep="PLACE APPROACH";
         // 4. Movimento verso la posizione di piazzamento corrente (angoli dei giunti)
         float[] targetPlaceAngles = placementPoses[currentPlaceIndex].anglesDeg;
-        yield return motion.MoveJToAngles(targetPlaceAngles);
+        yield return motion.MoveJToAnglesForProgram(targetPlaceAngles);
         if (!motion.LastMoveSucceeded)
         {
             Debug.LogWarning($"[RobotProgram] Sequenza interrotta durante il movimento verso la posa di piazzamento {currentPlaceIndex}.");
             ActiveBeacon?.SetError();
-            running = false;
+            running = false; CurrentStep="FAULT";
             yield break;
         }
 
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
+        CurrentStep="GRIP OPENING";
         // 5. Apertura pinza e rilascio oggetto (Release)
         ActiveBeacon?.SetRobotMoving();
         if (grippers != null && grippers.Length > 0)
@@ -214,29 +219,33 @@ public class RobotProgram : MonoBehaviour
             }
 
             yield return new WaitForFixedUpdate();
-            while (AreGrippersMoving())
-            {
+            while ((motion.IsGuardPaused || AreGrippersMoving()) && !motion.IsEmergencyStopped)
                 yield return null;
-            }
+            if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
         }
 
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
+        CurrentStep="RETURN";
         // 6. Ritorno alla posa intermedia dopo il rilascio
         if (useIntermediatePose && intermediateAnglesDeg != null && intermediateAnglesDeg.Length == UR5eRobotModel.JointCount)
         {
             ActiveBeacon?.SetRobotMoving();
-            yield return motion.MoveJToAngles(intermediateAnglesDeg);
+            yield return motion.MoveJToAnglesForProgram(intermediateAnglesDeg);
             if (!motion.LastMoveSucceeded)
             {
                 Debug.LogWarning("[RobotProgram] Sequenza interrotta durante il ritorno alla posa intermedia.");
                 ActiveBeacon?.SetError();
-                running = false;
+                running = false; CurrentStep="FAULT";
                 yield break;
             }
         }
 
         // Passa alla posizione successiva; se era l'ultima, ricomincia dalla prima (0)
+        while(motion.IsGuardPaused && !motion.IsEmergencyStopped) yield return null;
+        if(motion.IsEmergencyStopped){running=false;CurrentStep="ABORTED";yield break;}
         currentPlaceIndex = (currentPlaceIndex + 1) % placementPoses.Count;
-
+        LastCycleSucceeded=true; CurrentStep="COMPLETE";
         running = false;
         ActiveBeacon?.SetReadyIdle();
     }

@@ -30,6 +30,16 @@ public class Clamping : MonoBehaviour
     private GameObject grabbedObject;
 
     public bool IsMoving => isMoving;
+    public bool IsGuardPaused { get; private set; }
+
+    // Do not call StopGripper/OpenGripper: preserve state, isMoving and grabbedObject.
+    public void SetGuardPause(bool pause)
+    {
+        if (IsGuardPaused == pause) return;
+        IsGuardPaused = pause;
+        if (pause) CaptureAndHoldJaw();
+        else if (ab != null && isMoving) ab.WakeUp();
+    }
 
     private void Awake()
     {
@@ -54,6 +64,7 @@ public class Clamping : MonoBehaviour
 
     public void CloseGripper()
     {
+        if (IsGuardPaused) return;
         state = GripperState.Closing;
         isMoving = true;
 
@@ -64,6 +75,7 @@ public class Clamping : MonoBehaviour
 
     public void OpenGripper()
     {
+        if (IsGuardPaused) return;
         GameObject objToRelease = grabbedObject != null ? grabbedObject : childObject;
 
         if (objToRelease != null && objToRelease.transform.parent == transform)
@@ -95,7 +107,11 @@ public class Clamping : MonoBehaviour
     public void StopGripper()
     {
         isMoving = false;
+        CaptureAndHoldJaw();
+    }
 
+    private void CaptureAndHoldJaw()
+    {
         if (ab != null)
         {
             if (ab.jointPosition.dofCount > 0)
@@ -123,7 +139,7 @@ public class Clamping : MonoBehaviour
 
     private void CheckExistingOverlap()
     {
-        if (jawCollider == null || !isMoving || state != GripperState.Closing) return;
+        if (IsGuardPaused || jawCollider == null || !isMoving || state != GripperState.Closing) return;
 
         Bounds b = jawCollider.bounds;
         Collider[] hits = Physics.OverlapBox(b.center, b.extents, Quaternion.identity, ~0, QueryTriggerInteraction.Collide);
@@ -144,6 +160,16 @@ public class Clamping : MonoBehaviour
 
     private void FixedUpdate()
     {
+        if (IsGuardPaused)
+        {
+            if (ab != null)
+            {
+                ArticulationDrive held=ab.xDrive;held.target=currentTargetPos;ab.xDrive=held;
+                if(ab.jointVelocity.dofCount==1)ab.jointVelocity=new ArticulationReducedSpace(0f);
+                ab.linearVelocity=Vector3.zero;ab.angularVelocity=Vector3.zero;
+            }
+            return;
+        }
         if (!isMoving || ab == null) return;
 
         if (state == GripperState.Closing)
@@ -218,7 +244,7 @@ public class Clamping : MonoBehaviour
 
     private void HandleContact(GameObject hitObject)
     {
-        if (!isMoving || state != GripperState.Closing) return;
+        if (IsGuardPaused || !isMoving || state != GripperState.Closing) return;
         if (hitObject.transform.root == robotRoot) return;
         if (!IsPickable(hitObject)) return;
 

@@ -18,6 +18,7 @@ namespace PEETA.ProtectionMachineGuards
         private Vector3 restLocal, pressDelta;
         private bool initialised;
         private float pressedUntil;
+        private int lastInteractionFrame = -1;
 
         private void Awake()
         {
@@ -40,7 +41,8 @@ namespace PEETA.ProtectionMachineGuards
         private void OnMouseDown() { if (enableDesktopClick) Interact(); }
         public void Interact()
         {
-            if (!controller || !Application.isPlaying) return;
+            if (!controller || !Application.isPlaying || lastInteractionFrame == Time.frameCount) return;
+            lastInteractionFrame = Time.frameCount;
             pressedUntil = Time.time + pressDuration;
             switch (command)
             {
