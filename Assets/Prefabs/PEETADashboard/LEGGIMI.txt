@@ -1,0 +1,112 @@
+P.E.E.T.A. / HOLOGRAPHIC PRODUCTION DASHBOARD — v1.0
+Unity 6 • URP • TextMeshPro • XR Interaction Toolkit
+Modulo indipendente, dati di sola lettura. Non sostituisce nessuno script esistente.
+
+INSTALLAZIONE
+1. Salva il progetto/la scena (meglio anche un backup). Esci da Play Mode.
+2. Estrai PEETAProductionDashboard.zip. Copia la cartella PEETADashboard
+   in Assets/Prefabs/ oppure Assets/Scripts/ (una sola copia).
+   Non usare Import Package. Questo ZIP contiene sorgenti e generatore.
+3. Aspetta la compilazione. Tools > PEETA Dashboard >
+   1 - Install in current scene.
+4. Si crea PEETA_ProductionDashboard nella Hierarchy. Nel componente
+   PeetaProductionData verifica i riferimenti:
+   Cell = PEETACellController (ProtectionMachineGuards)
+   Batch = BatchPickAndPlace
+   Catalog = CapsuleCatalogUI
+   Quality = DropZoneInspector
+   Robot Program = RobotProgram
+   Il setup prova a trovare le istanze attive univoche, usando il bridge
+   attuale. Se trovi campi vuoti o più impianti, trascina i componenti esatti.
+   Il catalogo tenta di importare gli asset CapsuleData dal Project.
+   Se nessun asset viene trovato (es. dati incorporati in altri oggetti),
+   puoi compilare Capsule Catalog manualmente nell'Inspector con i dati
+   delle capsule reali; la selezione corrente è comunque letta dal catalogo.
+5. Su PeetaHolographicDashboard: assegna Headset Camera (Main Camera
+   dell'XR Origin, non la camera della Machine Vision) e un Font TMP.
+6. Play Mode: F8 apre/chiude il pannello nel Game View.
+   Il pannello è generato a runtime, in world space; non appare in Edit Mode.
+   Nessun dato dimostrativo o inventato durante il funzionamento.
+7. In VR scegli UNA modalità:
+   A. Assegna una Input Action Reference dedicata (Button, es. un tasto
+      libero) a Toggle Action. Non usare un'azione di movimento/teletrasporto.
+   B. Se il pulsante secondario del controller sinistro è libero, abilita
+      Use Left Secondary Button. Non è attivo di default.
+   C. Puoi collegare il metodo Toggle() a un tuo UnityEvent su un
+      pulsante virtuale aggiuntivo. Non toccare i pulsanti HMI di sicurezza.
+   Una Input Action Reference assegnata ha precedenza sul pulsante fallback.
+8. Per navigare, usa il Ray Interactor con UI Interaction attiva e
+   trigger (la stessa configurazione che consente di usare il catalogo).
+   Verifica l'EventSystem della scena: XR UI Input Module, senza aggiungere
+   un secondo EventSystem. Il Canvas aggiunge TrackedDeviceGraphicRaycaster
+   se disponibile nella versione XRI installata. Se la tua configurazione
+   usa un modulo UI diverso, verificare gli input nel visore.
+9. RECENTER riposiziona il pannello davanti alla testa, senza seguirla
+   continuamente. Il pannello rimane nello spazio; X o toggle chiude.
+   Le frecce a sinistra/destra e le schede navigano tra 5 pagine.
+   EXPORT CSV salva gli eventi e i lotti in Application.persistentDataPath/
+   PEETA_Exports (percorso esatto stampato in Console).
+10. Salva la scena. Puoi rimuovere soltanto PEETA_ProductionDashboard
+    per disinstallarlo senza modificare robot, HMI, HUD o ambiente.
+
+OPZIONALE: Tools > PEETA Dashboard > 2 - Generate reusable prefab
+Crea Generated/PEETA_ProductionDashboard.prefab, con entrambi i componenti.
+Drag & drop nella scena se non hai usato il comando 1. Usa una sola istanza.
+Il prefab è un host runtime: i pannelli Unity UI sono creati all'apertura.
+Il comando 1 è consigliato: collega anche camera, catalogo e riferimenti.
+
+PAGINE
+Overview: stato e fase robot; porta, E-stop/reset; avanzamento del lotto
+          meccanico; messaggio operatore; indicatore circolare.
+Production: richieste, pianificate, completamenti meccanici, lotti avviati,
+            completati, abortiti/osservazione persa; distribuzione capsule.
+Quality: tentativi verificati riusciti/falliti, percentuale su verificati,
+         capsule corrette/errate osservate sulla zona di rilascio, mancanti
+         rispetto alla richiesta, scansioni non disponibili.
+Performance: tempi ciclo medi osservati, tempo attivo, hold/stop, idle,
+             grafico degli ultimi 20 item (barre normalizzate al max visibile).
+Event Log: eventi di cella, stato robot, qualità, sicurezza e lotti; paging.
+
+DEFINIZIONI IMPORTANTI
+- I contatori sono della sessione Play corrente; ripartire da zero a ogni Play.
+  La dashboard osserva i contatori, non esegue comandi.
+- Completamento meccanico != verifica di qualità. I tentativi verificati
+  riusciti/falliti non sono necessariamente il conteggio fisico degli scarti.
+- Per pass/fail, percentuale, wrong e scansioni N/A occorre il DropZoneInspector
+  con telemetria PEETAQualityControl già fornito. Se non installato, la
+  dashboard mostra N/A senza chiamare DetectCapsules() o falsificare esiti.
+- Correct on table corrisponde al conteggio attribuito dal quality inspector
+  al lotto, non al numero totale di oggetti presenti nella scena.
+  Sum camera correct è la somma dei conteggi disponibili dei lotti osservati;
+  include eventuale lotto corrente e non rappresenta dati dei lotti senza QC.
+  L'asterisco nella distribuzione indica dati camera parziali.
+- Missing = richiesta meno capsule corrette osservate. Durante un lotto
+  non è un errore definitivo e non è il numero di scarti.
+- Active cycle = tempo reale osservato con batch/robot attivo, esclusi hold;
+  include attese, cicalina e QC. Hold/stop = tempo con interblocco o stop;
+  idle = tempo con sorgente connessa ma ciclo inattivo. Mean item time:
+  completamenti osservati, dal cambio CurrentItemNumber a incremento
+  CompletedCount, escludendo hold; non è il solo tempo di movimento UR5e.
+- Campionamento ogni 0,1 s. Eventi/tempi molto rapidi fra due campioni
+  possono non essere catturati; se collegato a metà lotto, i contatori
+  provengono dal lotto ma i tempi sono solo quelli osservati.
+- Export include i lotti osservati e gli ultimi 500 eventi della sessione.
+  N/A è esportato come campo vuoto, non come 0.
+- Dati QC relativi al lotto vengono letti solo dopo che il lotto raggiunge
+  il proprio primo item; evita riciclare i risultati precedenti.
+- Nessuna modifica alle classi CapsuleCatalogUI, BatchPickAndPlace,
+  PeetaDirector, DropZoneInspector, PEETACellController, PMGVRHUD.
+
+ASPETTO E CONTROLLO
+Stile olografico originale P.E.E.T.A.; pannello semitrasparente e bordi cyan,
+indicatore circolare, grafico, animazione apertura, suono UI e haptic
+opzionali. Width Metres, Distance e Offset modificabili nell'Inspector.
+Riposizionamento RECENTER; non viene installato un grab fisico che potrebbe
+interferire con XR/locomotion. Nessun input esistente sovrascritto.
+
+VALIDAZIONE
+Compatibilità progettata per Unity 6 / PCVR. Controlli statici sui sorgenti e
+sulle API precedenti, ma Unity Editor non eseguito in questo ambiente.
+Dopo l'installazione prova in quest'ordine: F8 / mouse, VR ray, lotto
+normale, porta aperta/hold/resume, emergenza, lotto incompleto, export.
+Verifica la concordanza dei contatori con HMI e DropZoneInspector.

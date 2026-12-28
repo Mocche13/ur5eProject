@@ -9332,6 +9332,137 @@ Canvas:
   m_SortingLayerID: 0
   m_SortingOrder: 0
   m_TargetDisplay: 0
+--- !u!1 &678213261
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 678213264}
+  - component: {fileID: 678213263}
+  - component: {fileID: 678213262}
+  m_Layer: 0
+  m_Name: PEETA_ProductionDashboard
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!114 &678213262
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 678213261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 762f848ccfd8909489f75e90d0bab263, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PEETA.Analytics.PeetaHolographicDashboard
+  data: {fileID: 678213263}
+  headsetCamera: {fileID: 1374332626}
+  font: {fileID: 11400000, guid: 8f586378b4e144a9851e7b34d9b748ee, type: 2}
+  desktopF8: 1
+  desktopOverlay: 1
+  useLeftSecondaryButton: 1
+  toggleAction: {fileID: 0}
+  desktopSize: 0.55
+  widthMetres: 1.28
+  distance: 1.7
+  offset: {x: 0, y: -0.04}
+  hapticFeedback: 1
+  clickSound: 1
+  renderLayer: 0
+--- !u!114 &678213263
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 678213261}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: e629bccba2a33c64f818fce9b8e76469, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: Assembly-CSharp::PEETA.Analytics.PeetaProductionData
+  cell: {fileID: 171713461}
+  batch: {fileID: 1627846220}
+  catalog: {fileID: 1152212449}
+  quality: {fileID: 411364329}
+  robotProgram: {fileID: 194092457}
+  capsuleCatalog:
+  - name: A Modo Mio
+    visionClass: AMM_PP
+    manufacturer: Luigi Lavazza S.p.A.
+    compatibleManufacturers: "Caff\xE8 Borbone, Gimoka, Kimbo, Covim, Agostani, ToDa
+      Gattopardo, Bialetti, Pellini"
+    material: PP
+    compatibleMachines: "Lavazza (Tiny Eco, Jolie, Idola, Des\xE9a, Voicy), SMEG"
+    productType: Coffee, Instant drink
+  - name: Blue
+    visionClass: BLUE_Comp
+    manufacturer: Luigi Lavazza S.p.A.
+    compatibleManufacturers: "Caff\xE8 Borbone, Gimoka, Covim, Agostani, ToDa Gattopardo,
+      Carraro, Ristora"
+    material: PLA
+    compatibleMachines: Lavazza (LB 300, LB 900, LB 1150, LB 1200), Nims, Covim
+    productType: Coffee, Instant drink
+  - name: Dolce Gusto Compatible
+    visionClass: DG_Paper
+    manufacturer: "Nestl\xE9 Nescaf\xE9"
+    compatibleManufacturers: "Caff\xE8 Borbone, Caff\xE8 Vergnano, Kimbo, Agostani,
+      Altromercato"
+    material: Paper
+    compatibleMachines: De'Longhi, Krups
+    productType: Coffee
+  - name: Dolce Gusto Original
+    visionClass: DG_PP
+    manufacturer: "Nestl\xE9 Nescaf\xE9"
+    compatibleManufacturers: None
+    material: PP
+    compatibleMachines: De'Longhi, Krups
+    productType: Coffee, Instant drink
+  - name: DIVA Original
+    visionClass: DIVA_PP
+    manufacturer: Mokador S.r.l.
+    compatibleManufacturers: None
+    material: PP
+    compatibleMachines: Mokador E1, D1, M1
+    productType: Coffee, Instant drink
+  - name: Nespresso Original
+    visionClass: N_Alu
+    manufacturer: "Nestl\xE9 Nespresso S.A."
+    compatibleManufacturers: None
+    material: Aluminium
+    compatibleMachines: "De'Longhi, Krups, L'OR Barista, Caff\xE8 Borbone Did\xEC "
+    productType: Coffee
+  - name: Nespresso Compatible
+    visionClass: N_PLA
+    manufacturer: "Nestl\xE9 Nespresso S.A."
+    compatibleManufacturers: "Lavazza, Illy, Caff\xE8 Borbone, L'OR, Kimbo, Segafredo,
+      Bialetti, Gimoka, Pellini"
+    material: PLA
+    compatibleMachines: "De'Longhi, Krups, L'OR Barista, Caff\xE8 Borbone Did\xEC "
+    productType: Coffee, Instant drink
+  refreshSeconds: 0.1
+--- !u!4 &678213264
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 678213261}
+  serializedVersion: 2
+  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 0}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!1 &679592017
 GameObject:
   m_ObjectHideFlags: 0
@@ -51530,6 +51661,7 @@ SceneRoots:
   - {fileID: 1277550333}
   - {fileID: 1411305902}
   - {fileID: 1762964957}
+  - {fileID: 678213264}
   - {fileID: 522560117}
   - {fileID: 167619031}
   - {fileID: 1185085024}

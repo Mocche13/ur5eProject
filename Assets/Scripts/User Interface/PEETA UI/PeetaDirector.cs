@@ -50,13 +50,15 @@ public class PeetaDirector : MonoBehaviour
         if (peetaVoiceSource) peetaVoiceSource.Stop();
         isSpeaking = false;
     }
-    public void NotifyKeypadQuantity(int qty) {
+    public void NotifyKeypadQuantity(int qty)
+    {
         if (IsLaunching || OrderLocked || qty < 1 || qty > 100) return;
         RegisterInteraction(); selectedQuantity = qty;
         currentState = PeetaState.AwaitingConfirmation;
         if (clipKeypadPrompt != null) StartSpeech(SpeakClip(clipKeypadPrompt));
     }
-    public void NotifyKeypadClear() {
+    public void NotifyKeypadClear()
+    {
         if (IsLaunching || OrderLocked) return;
         selectedQuantity = 0; currentState = PeetaState.InspectingOrAwaitingQuantity;
         RegisterInteraction();
@@ -417,7 +419,7 @@ public class PeetaDirector : MonoBehaviour
     private IEnumerator SpeakLaunch(int qty)
     {
         isSpeaking = true;
-        AudioClip number = numberClips != null && qty <= numberClips.Length ? numberClips[qty-1] : null;
+        AudioClip number = numberClips != null && qty <= numberClips.Length ? numberClips[qty - 1] : null;
         foreach (AudioClip clip in new AudioClip[] { clipSelectedPrefix, number, qty == 1 ? clipSelectedSingular : clipSelectedPlural, clipStartRobot })
         {
             while (IsLaunching && DoorPaused) yield return null;
